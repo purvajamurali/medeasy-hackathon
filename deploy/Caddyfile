@@ -1,0 +1,7 @@
+# Self-signed HTTPS for LAN testing (browsers will show a certificate warning once).
+:8443 {
+	tls internal {
+		on_demand
+	}
+	reverse_proxy medeasy:3000
+}

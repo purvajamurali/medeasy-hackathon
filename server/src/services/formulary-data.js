@@ -1,0 +1,51 @@
+/**
+ * Starter formulary modelled on commonly stocked generics in Indian government
+ * hospitals / PHCs (NLEM-style). Aliases include common brand names and
+ * frequent speech-recognition mis-hearings so dictation can be matched.
+ *
+ * Stock values are fictional demo inventory: { strength: qty }.
+ */
+module.exports = [
+  { id: 'paracetamol', name: 'Paracetamol', form: 'tablet', class: 'analgesic', aliases: ['dolo', 'crocin', 'calpol', 'paracetamal', 'paracitamol', 'pcm'], strengths: { '500 mg': 2000, '650 mg': 1500 }, hi: 'पैरासिटामोल', ta: 'பாராசிட்டமால்' },
+  { id: 'paracetamol-syrup', name: 'Paracetamol Syrup', form: 'syrup', class: 'analgesic', aliases: ['paracetamol suspension', 'calpol syrup', 'crocin syrup'], strengths: { '120 mg/5 ml': 60, '250 mg/5 ml': 40 }, hi: 'पैरासिटामोल सिरप', ta: 'பாராசிட்டமால் சிரப்' },
+  { id: 'metformin', name: 'Metformin', form: 'tablet', class: 'biguanide', aliases: ['glycomet', 'metformine', 'metphormin', 'met formin'], strengths: { '500 mg': 3000, '850 mg': 500, '1000 mg': 800 }, hi: 'मेटफॉर्मिन', ta: 'மெட்ஃபார்மின்' },
+  { id: 'glimepiride', name: 'Glimepiride', form: 'tablet', class: 'sulfonylurea', aliases: ['amaryl', 'glimipiride', 'glimiperide'], strengths: { '1 mg': 600, '2 mg': 0 }, hi: 'ग्लिमेपिराइड', ta: 'கிளிமெபிரைடு' },
+  { id: 'gliclazide', name: 'Gliclazide', form: 'tablet', class: 'sulfonylurea', aliases: ['glizid', 'diamicron'], strengths: { '40 mg': 400, '80 mg': 400 }, hi: 'ग्लिक्लाज़ाइड', ta: 'கிளிக்லாசைடு' },
+  { id: 'amlodipine', name: 'Amlodipine', form: 'tablet', class: 'calcium channel blocker', aliases: ['amlong', 'amlodepine', 'amlodipin', 'amlo'], strengths: { '2.5 mg': 500, '5 mg': 2500, '10 mg': 800 }, hi: 'एम्लोडिपिन', ta: 'அம்லோடிபின்' },
+  { id: 'atorvastatin', name: 'Atorvastatin', form: 'tablet', class: 'statin', aliases: ['atorva', 'storvas', 'lipitor', 'atorvastatine'], strengths: { '10 mg': 1200, '20 mg': 900, '40 mg': 0 }, hi: 'एटोरवास्टेटिन', ta: 'அடோர்வாஸ்டாடின்' },
+  { id: 'telmisartan', name: 'Telmisartan', form: 'tablet', class: 'arb', aliases: ['telma', 'telmisarten'], strengths: { '20 mg': 600, '40 mg': 1800, '80 mg': 300 }, hi: 'टेल्मिसार्टन', ta: 'டெல்மிசார்டன்' },
+  { id: 'losartan', name: 'Losartan', form: 'tablet', class: 'arb', aliases: ['losar', 'losacar', 'losarten'], strengths: { '25 mg': 700, '50 mg': 1400 }, hi: 'लोसार्टन', ta: 'லோசார்டன்' },
+  { id: 'enalapril', name: 'Enalapril', form: 'tablet', class: 'ace inhibitor', aliases: ['envas', 'enalpril'], strengths: { '2.5 mg': 400, '5 mg': 600 }, hi: 'एनालाप्रिल', ta: 'எனலாப்ரில்' },
+  { id: 'ramipril', name: 'Ramipril', form: 'tablet', class: 'ace inhibitor', aliases: ['cardace', 'ramipil'], strengths: { '2.5 mg': 400, '5 mg': 500 }, hi: 'रामिप्रिल', ta: 'ராமிப்ரில்' },
+  { id: 'hydrochlorothiazide', name: 'Hydrochlorothiazide', form: 'tablet', class: 'thiazide diuretic', aliases: ['hctz', 'aquazide'], strengths: { '12.5 mg': 600, '25 mg': 600 }, hi: 'हाइड्रोक्लोरोथियाज़ाइड', ta: 'ஹைட்ரோகுளோரோதயசைடு' },
+  { id: 'furosemide', name: 'Furosemide', form: 'tablet', class: 'loop diuretic', aliases: ['lasix', 'frusemide'], strengths: { '40 mg': 900 }, hi: 'फ्यूरोसेमाइड', ta: 'ஃபியூரோசெமைடு' },
+  { id: 'metoprolol', name: 'Metoprolol', form: 'tablet', class: 'beta blocker', aliases: ['metolar', 'met xl', 'metaprolol'], strengths: { '25 mg': 800, '50 mg': 800 }, hi: 'मेटोप्रोलोल', ta: 'மெட்டோப்ரோலால்' },
+  { id: 'atenolol', name: 'Atenolol', form: 'tablet', class: 'beta blocker', aliases: ['aten', 'tenormin'], strengths: { '25 mg': 600, '50 mg': 900 }, hi: 'एटेनोलोल', ta: 'அட்டெனோலால்' },
+  { id: 'aspirin', name: 'Aspirin', form: 'tablet', class: 'nsaid', aliases: ['ecosprin', 'disprin', 'asprin'], strengths: { '75 mg': 2000, '150 mg': 800 }, hi: 'एस्पिरिन', ta: 'ஆஸ்பிரின்' },
+  { id: 'clopidogrel', name: 'Clopidogrel', form: 'tablet', class: 'antiplatelet', aliases: ['clopilet', 'plavix', 'clopidogral'], strengths: { '75 mg': 900 }, hi: 'क्लोपिडोग्रेल', ta: 'க்ளோபிடோக்ரெல்' },
+  { id: 'levothyroxine', name: 'Levothyroxine', form: 'tablet', class: 'thyroid hormone', aliases: ['thyroxine', 'thyronorm', 'eltroxin', 'levothyroxin'], strengths: { '25 mcg': 600, '50 mcg': 900, '100 mcg': 500 }, hi: 'लेवोथायरोक्सिन', ta: 'லெவோதைராக்ஸின்' },
+  { id: 'pantoprazole', name: 'Pantoprazole', form: 'tablet', class: 'proton pump inhibitor', aliases: ['pantop', 'pantocid', 'pantoprazol'], strengths: { '40 mg': 2500 }, hi: 'पैंटोप्राज़ोल', ta: 'பான்டோபிரசோல்' },
+  { id: 'omeprazole', name: 'Omeprazole', form: 'capsule', class: 'proton pump inhibitor', aliases: ['omez', 'omeprazol'], strengths: { '20 mg': 1800 }, hi: 'ओमेप्राज़ोल', ta: 'ஒமெப்ரசோல்' },
+  { id: 'famotidine', name: 'Famotidine', form: 'tablet', class: 'h2 blocker', aliases: ['famocid', 'famotidin'], strengths: { '20 mg': 600, '40 mg': 400 }, hi: 'फैमोटिडिन', ta: 'ஃபாமோடிடின்' },
+  { id: 'domperidone', name: 'Domperidone', form: 'tablet', class: 'antiemetic', aliases: ['domstal', 'domperidon'], strengths: { '10 mg': 900 }, hi: 'डोम्पेरिडोन', ta: 'டோம்பெரிடோன்' },
+  { id: 'ondansetron', name: 'Ondansetron', form: 'tablet', class: 'antiemetic', aliases: ['emeset', 'ondem', 'ondansetrone'], strengths: { '4 mg': 800 }, hi: 'ओंडांसेट्रॉन', ta: 'ஒண்டான்செட்ரான்' },
+  { id: 'amoxicillin', name: 'Amoxicillin', form: 'capsule', class: 'penicillin', aliases: ['amoxycillin', 'mox', 'novamox', 'amoxicilin'], strengths: { '250 mg': 800, '500 mg': 1500 }, hi: 'एमोक्सिसिलिन', ta: 'அமாக்ஸிசிலின்' },
+  { id: 'azithromycin', name: 'Azithromycin', form: 'tablet', class: 'macrolide', aliases: ['azithral', 'azee', 'azithro', 'azithromycine'], strengths: { '250 mg': 500, '500 mg': 900 }, hi: 'एज़िथ्रोमाइसिन', ta: 'அசித்ரோமைசின்' },
+  { id: 'ciprofloxacin', name: 'Ciprofloxacin', form: 'tablet', class: 'fluoroquinolone', aliases: ['cipro', 'ciplox', 'ciprofloxacine'], strengths: { '250 mg': 600, '500 mg': 900 }, hi: 'सिप्रोफ्लॉक्सासिन', ta: 'சிப்ரோஃப்ளாக்சசின்' },
+  { id: 'doxycycline', name: 'Doxycycline', form: 'capsule', class: 'tetracycline', aliases: ['doxy', 'doxt', 'doxycyclin'], strengths: { '100 mg': 700 }, hi: 'डॉक्सीसाइक्लिन', ta: 'டாக்ஸிசைக்ளின்' },
+  { id: 'cefixime', name: 'Cefixime', form: 'tablet', class: 'cephalosporin', aliases: ['taxim o', 'cefixim', 'zifi'], strengths: { '200 mg': 600 }, hi: 'सेफिक्सिम', ta: 'செஃபிக்ஸைம்' },
+  { id: 'metronidazole', name: 'Metronidazole', form: 'tablet', class: 'nitroimidazole', aliases: ['flagyl', 'metrogyl', 'metronidazol'], strengths: { '200 mg': 800, '400 mg': 900 }, hi: 'मेट्रोनिडाज़ोल', ta: 'மெட்ரோனிடசோல்' },
+  { id: 'albendazole', name: 'Albendazole', form: 'tablet', class: 'anthelmintic', aliases: ['zentel', 'albendazol'], strengths: { '400 mg': 1200 }, hi: 'एल्बेंडाज़ोल', ta: 'ஆல்பெண்டசோல்' },
+  { id: 'cetirizine', name: 'Cetirizine', form: 'tablet', class: 'antihistamine', aliases: ['cetzine', 'okacet', 'cetrizine', 'citrizine'], strengths: { '10 mg': 2000 }, hi: 'सेटिरिज़िन', ta: 'செட்டிரிசின்' },
+  { id: 'montelukast', name: 'Montelukast', form: 'tablet', class: 'leukotriene antagonist', aliases: ['montair', 'montek', 'montelucast'], strengths: { '10 mg': 700 }, hi: 'मोंटेलुकास्ट', ta: 'மாண்டெலுகாஸ்ட்' },
+  { id: 'salbutamol', name: 'Salbutamol Inhaler', form: 'inhaler', class: 'bronchodilator', aliases: ['salbutamol', 'asthalin', 'albuterol'], strengths: { '100 mcg': 120 }, hi: 'साल्बुटामोल इनहेलर', ta: 'சால்புடமால் இன்ஹேலர்' },
+  { id: 'ibuprofen', name: 'Ibuprofen', form: 'tablet', class: 'nsaid', aliases: ['brufen', 'ibuprofin', 'ibugesic'], strengths: { '200 mg': 900, '400 mg': 1200 }, hi: 'आइबुप्रोफेन', ta: 'ஐபுப்ரோஃபென்' },
+  { id: 'diclofenac', name: 'Diclofenac', form: 'tablet', class: 'nsaid', aliases: ['voveran', 'diclo', 'diclofenac sodium'], strengths: { '50 mg': 1200 }, hi: 'डाइक्लोफेनाक', ta: 'டைக்ளோஃபெனாக்' },
+  { id: 'prednisolone', name: 'Prednisolone', form: 'tablet', class: 'corticosteroid', aliases: ['wysolone', 'omnacortil', 'prednisolon'], strengths: { '5 mg': 900, '10 mg': 600 }, hi: 'प्रेडनिसोलोन', ta: 'ப்ரெட்னிசோலோன்' },
+  { id: 'ors', name: 'ORS', form: 'sachet', class: 'rehydration', aliases: ['oral rehydration salts', 'electral', 'o r s'], strengths: { '20.5 g': 1500 }, hi: 'ओआरएस घोल', ta: 'ஓ.ஆர்.எஸ் கரைசல்' },
+  { id: 'zinc', name: 'Zinc Sulphate', form: 'tablet', class: 'mineral', aliases: ['zinc', 'zinc sulfate'], strengths: { '20 mg': 1500 }, hi: 'ज़िंक', ta: 'ஜிங்க்' },
+  { id: 'ifa', name: 'Iron and Folic Acid', form: 'tablet', class: 'haematinic', aliases: ['ifa', 'iron folic acid', 'ferrous sulphate folic acid', 'iron tablet'], strengths: { 'standard': 3000 }, hi: 'आयरन फोलिक एसिड', ta: 'இரும்புச்சத்து ஃபோலிக் அமில' },
+  { id: 'calcium', name: 'Calcium Carbonate', form: 'tablet', class: 'mineral', aliases: ['calcium', 'shelcal', 'calcium carbonate vitamin d3'], strengths: { '500 mg': 2000 }, hi: 'कैल्शियम', ta: 'கால்சியம்' },
+  { id: 'vitamin-d3', name: 'Vitamin D3', form: 'sachet', class: 'vitamin', aliases: ['cholecalciferol', 'vitamin d', 'uprise d3', 'calcirol'], strengths: { '60000 IU': 300 }, hi: 'विटामिन डी3', ta: 'வைட்டமின் டி3' },
+  { id: 'multivitamin', name: 'Multivitamin', form: 'tablet', class: 'vitamin', aliases: ['becosules', 'b complex', 'multi vitamin'], strengths: { 'standard': 2500 }, hi: 'मल्टीविटामिन', ta: 'மல்டிவைட்டமின்' },
+];

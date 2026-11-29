@@ -1,0 +1,196 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../../api';
+import { useAuth } from '../../auth';
+import { Alert, Field } from '../../components/ui';
+import Icon from '../../components/Icon';
+import { speak, stopSpeaking } from '../../voice/speech';
+
+export const EMPTY_FORM = { name: '', age: '', gender: '', mobile: '', address: '', preferred_language: '' };
+
+/** Plain-language consent the desk can read aloud to patients who cannot read. */
+export const CONSENT = {
+  en: { tag: 'en-IN', label: 'English', text: 'Your name, phone number and prescriptions will be stored securely by the hospital. MedEasy will call your mobile at medicine times with automatic reminders. Only authorised hospital staff can see your record. Do you agree?' },
+  hi: { tag: 'hi-IN', label: 'हिन्दी', text: 'आपका नाम, फ़ोन नंबर और दवा की पर्ची अस्पताल में सुरक्षित रखी जाएगी। दवा के समय आपके मोबाइल पर अपने-आप याद दिलाने वाली कॉल आएँगी। केवल अधिकृत अस्पताल कर्मचारी ही आपका रिकॉर्ड देख सकते हैं। क्या आप सहमत हैं?' },
+  ta: { tag: 'ta-IN', label: 'தமிழ்', text: 'உங்கள் பெயர், தொலைபேசி எண் மற்றும் மருந்துச்சீட்டு விவரங்கள் மருத்துவமனையில் பாதுகாப்பாக சேமிக்கப்படும். மருந்து நேரத்தில் உங்கள் கைபேசிக்கு தானியங்கி நினைவூட்டல் அழைப்புகள் வரும். அனுமதி பெற்ற மருத்துவமனை ஊழியர்கள் மட்டுமே உங்கள் பதிவைப் பார்க்க முடியும். நீங்கள் சம்மதிக்கிறீர்களா?' },
+};
+
+export function DemographicFields({ form, set, languages }) {
+  return (
+    <>
+      <div className="form-grid">
+        <Field label="Full name *">
+          <input value={form.name} onChange={(e) => set('name', e.target.value)} required maxLength={100} autoComplete="off" />
+        </Field>
+        <Field label="Age *">
+          <input type="number" min="0" max="130" value={form.age} onChange={(e) => set('age', e.target.value)} required />
+        </Field>
+        <Field label="Gender *">
+          <div className="seg">
+            {[['female', 'Female'], ['male', 'Male'], ['other', 'Other']].map(([v, l]) => (
+              <button type="button" key={v} className={form.gender === v ? 'on' : ''} onClick={() => set('gender', v)} aria-pressed={form.gender === v}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <Field label="Mobile number *" hint="Reminder calls go to this number">
+          <div className="prefix-input">
+            <span>+91</span>
+            <input inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} value={form.mobile} onChange={(e) => set('mobile', e.target.value.replace(/\D/g, ''))} required aria-label="Mobile number" />
+          </div>
+        </Field>
+      </div>
+      <Field label="Address *">
+        <textarea value={form.address} onChange={(e) => set('address', e.target.value)} required style={{ minHeight: 64 }} placeholder="House / street, village, district, state, PIN" />
+      </Field>
+      <Field label="Preferred language for voice calls *">
+        <div className="lang-pick">
+          {languages.map((l) => (
+            <button
+              type="button"
+              key={l.code}
+              disabled={!l.enabled}
+              className={form.preferred_language === l.code ? 'on' : ''}
+              onClick={() => set('preferred_language', l.code)}
+              aria-pressed={form.preferred_language === l.code}
+            >
+              <b lang={l.code}>{l.native}</b>
+              <small>{l.enabled ? l.name : 'coming soon'}</small>
+            </button>
+          ))}
+        </div>
+      </Field>
+    </>
+  );
+}
+
+/** Registration form with live duplicate check and spoken consent. */
+export function RegistrationForm({ initial, onCreated, onCancel }) {
+  const { meta } = useAuth();
+  const [form, setForm] = useState({ ...EMPTY_FORM, ...initial });
+  const [consent, setConsent] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [override, setOverride] = useState(false);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(null);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    if (form.name.trim().length < 3 && form.mobile.length < 10) {
+      setMatches([]);
+      return undefined;
+    }
+    const t = setTimeout(() => {
+      api.post('/patients/check-duplicates', { name: form.name, mobile: form.mobile }).then((r) => {
+        setMatches(r.matches);
+        setOverride(false);
+      });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [form.name, form.mobile]);
+  useEffect(() => () => stopSpeaking(), []);
+
+  const readConsent = async (code) => {
+    stopSpeaking();
+    if (reading === code) return setReading(null);
+    setReading(code);
+    await speak(CONSENT[code].text, { lang: CONSENT[code].tag, rate: 0.9 });
+    setReading((r) => (r === code ? null : r));
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post('/patients', { ...form, age: Number(form.age), consent, confirmNotDuplicate: override });
+      onCreated(r);
+    } catch (err) {
+      if (err.status === 409) setMatches(err.body.matches || []);
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const filled = form.name && form.age && form.gender && form.mobile.length === 10 && form.address && form.preferred_language;
+  const canSubmit = filled && consent && (!matches.length || override);
+  const consentLangs = form.preferred_language && CONSENT[form.preferred_language] ? [form.preferred_language, ...Object.keys(CONSENT).filter((c) => c !== form.preferred_language)] : Object.keys(CONSENT);
+
+  return (
+    <div className="grid side">
+      <form className="card" onSubmit={submit}>
+        <div className="card-title"><Icon name="userPlus" /> <h2>New registration</h2></div>
+        {error && <Alert kind="error">{error}</Alert>}
+        <DemographicFields form={form} set={set} languages={meta.languages || []} />
+        <div className={`consent ${consent ? 'given' : ''}`}>
+          <div className="row between">
+            <b><Icon name="shield" size={18} /> Patient consent</b>
+            <div className="row">
+              {consentLangs.map((c) => (
+                <button type="button" key={c} className={`small ${reading === c ? 'on toggle' : ''}`} onClick={() => readConsent(c)} title="Read consent aloud">
+                  <Icon name={reading === c ? 'stop' : 'volume'} size={16} /> <span lang={c}>{CONSENT[c].label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <p lang={form.preferred_language || 'en'} style={{ margin: '0.5rem 0' }}>{(CONSENT[form.preferred_language] || CONSENT.en).text}</p>
+          <label className="check">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>The patient (or caregiver) understood and <b>agreed</b>.</span>
+          </label>
+        </div>
+        <div className="row" style={{ marginTop: '1rem' }}>
+          <button className="primary big" disabled={!canSubmit || busy}>
+            <Icon name="check" /> {busy ? 'Registering…' : 'Register & generate ID'}
+          </button>
+          {onCancel && <button type="button" className="ghost" onClick={onCancel}>Cancel</button>}
+          {!filled ? <span className="faint">Fill all fields marked *</span> : !consent ? <span className="faint">Consent is required.</span> : null}
+        </div>
+      </form>
+
+      <aside className="stack">
+        <div className={`card ${matches.length ? 'warn-card' : ''}`}>
+          <div className="card-title"><Icon name="search" /> <h3>Existing records check</h3></div>
+          {matches.length === 0 ? (
+            <p className="faint">{form.name || form.mobile ? 'No similar patients found.' : 'Checks automatically as you type the name and mobile number.'}</p>
+          ) : (
+            <>
+              <Alert kind="warn">Possible existing record{matches.length > 1 ? 's' : ''}. Confirm this is a new patient.</Alert>
+              <ul className="list">
+                {matches.map((m) => (
+                  <li key={m.id} className="row between">
+                    <div>
+                      <b>{m.name}</b> <span className="faint">{m.age}{m.gender[0].toUpperCase()}</span>
+                      <div className="faint mono" style={{ fontSize: '0.85rem' }}>{m.id} · {m.mobile}</div>
+                      <span className="badge amber">{m.reason}</span>
+                    </div>
+                    <Link className="btn small" to={`/staff/patients/${m.id}`}>Open</Link>
+                  </li>
+                ))}
+              </ul>
+              <label className="check" style={{ marginTop: '0.5rem' }}>
+                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+                I have checked — this is a different person.
+              </label>
+            </>
+          )}
+        </div>
+        <div className="card tip-card">
+          <div className="card-title"><Icon name="sparkles" /> <h3>Desk tips</h3></div>
+          <ul className="tips">
+            <li>Search first — most patients have visited before.</li>
+            <li>A USB barcode scanner works in the search box (scan the QR on the patient card).</li>
+            <li>Read the consent aloud in the patient's language before ticking it.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export default function RegisterPatient() {
+  return null;
+}

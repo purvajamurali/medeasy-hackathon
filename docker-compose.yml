@@ -1,0 +1,49 @@
+# MedEasy — `docker compose up --build`, then open http://localhost:3000
+# No .env file and no API keys are needed: every setting below has a default.
+#
+# Microphone / speech features need a secure context: http://localhost works,
+# but phones or other PCs on your network need HTTPS — start the optional proxy:
+#   docker compose --profile https up --build      ->  https://<this-machine-ip>:8443  (optional)
+
+services:
+  medeasy:
+    build: .
+    image: medeasy:latest
+    container_name: medeasy
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-to-a-long-random-secret}
+      HOSPITAL_NAME: ${HOSPITAL_NAME:-Government Primary Health Centre, Keelapatti}
+      HOSPITAL_ADDRESS: ${HOSPITAL_ADDRESS:-Madurai district, Tamil Nadu}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SEED_ON_START: ${SEED_ON_START:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      EXTRACTION_ENGINE: ${EXTRACTION_ENGINE:-rules}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      CALL_RING_TIMEOUT_SECONDS: ${CALL_RING_TIMEOUT_SECONDS:-90}
+      CALL_RETRY_MINUTES: ${CALL_RETRY_MINUTES:-15}
+      CALL_MAX_RETRIES: ${CALL_MAX_RETRIES:-1}
+      SNOOZE_MINUTES: ${SNOOZE_MINUTES:-30}
+      UNANSWERED_FLAG_THRESHOLD: ${UNANSWERED_FLAG_THRESHOLD:-2}
+    volumes:
+      - medeasy-data:/data
+    restart: unless-stopped
+
+  # Optional HTTPS reverse proxy (self-signed) so phones on the LAN can use the mic.
+  https:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    depends_on: [medeasy]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  medeasy-data:
+  caddy-data:
