@@ -4,12 +4,12 @@ import { api } from '../../api';
 import { useAuth } from '../../auth';
 import { Alert, ErrorBox, Loading, Modal, useLoad, useToast } from '../../components/ui';
 import { readBack } from '../../format';
-import { openMicrophone, recognitionSupported, speak, stopSpeaking, useMicLevel, useSpeechRecognition } from '../../voice/speech';
+import { openMicrophone, speak, speechEngineName, stopSpeaking, useMicLevel, useSpeechRecognition, voiceReady, voiceUnavailableReason } from '../../voice/speech';
 import RxItemEditor, { itemBlocking } from './RxItemEditor';
 import Icon from '../../components/Icon';
 import MicButton from '../../components/MicButton';
 
-const PROMPT = 'Select a patient and start dictating the prescription.';
+const PROMPT = 'Dictate the prescription, or type it below.';
 const SAMPLES = [
   ['Tamil–English', 'Tablet Metformin 500 mg, oru maathirai, kaalai iravu saapattukku appuram, 30 naal. Next, Amlodipine 5 mg once daily morning for 30 days.'],
   ['Hindi–English', 'Tab Telma 40 mg ek goli subah khane se pehle 30 din, aur Pantoprazole 40 mg ek goli khali pet roz subah 14 din'],
@@ -43,7 +43,7 @@ export default function Prescribe() {
   const patientQ = useLoad(() => api.get(`/patients/${patientId}`), [patientId]);
   const formQ = useLoad(() => api.get('/formulary'), []);
   const [speechLang, setSpeechLang] = useState('en-IN');
-  const sr = useSpeechRecognition({ lang: speechLang, continuous: true });
+  const sr = useSpeechRecognition({ lang: speechLang, continuous: true, purpose: 'dictation' }); // Wispr Flow
   const [stream, setStream] = useState(null);
   const level = useMicLevel(stream);
   const [transcript, setTranscript] = useState('');
@@ -92,10 +92,14 @@ export default function Prescribe() {
     }
     const s = await openMicrophone();
     setStream(s);
-    const res = await sr.start({ lang: speechLang, keep: false });
+    const res = await sr.start({ lang: speechLang, keep: false, stream: s, purpose: 'dictation' });
     if (s) s.getTracks().forEach((t) => t.stop());
     setStream(null);
     const text = res.text.trim();
+    if (!text && res.error) {
+      setNotice({ kind: 'error', text: `${res.error} You can type the dictation below instead.` });
+      return;
+    }
     if (!text) {
       const n = failures + 1;
       setFailures(n);
@@ -110,7 +114,7 @@ export default function Prescribe() {
   };
 
   // Arriving from the voice-first doctor home: start listening straight away.
-  if (params.get('start') === '1' && !rxParam && !autoStarted.current && recognitionSupported) {
+  if (params.get('start') === '1' && !rxParam && !autoStarted.current && voiceReady()) {
     autoStarted.current = true;
     setTimeout(() => startDictation().catch(() => {}), 450);
   }
@@ -150,8 +154,8 @@ export default function Prescribe() {
     setReadingIdx(idx);
     await speak(readBack(item), { lang: 'en-IN', rate: 0.95 });
     let answer = null;
-    if (recognitionSupported) {
-      const r = await sr.start({ lang: 'en-IN', continuous: false, timeoutMs: 6000 });
+    if (voiceReady()) {
+      const r = await sr.start({ lang: 'en-IN', continuous: false, timeoutMs: 6000, purpose: 'confirm' });
       if (CONFIRM_WORDS.test(r.text)) answer = 'confirm';
       else if (EDIT_WORDS.test(r.text)) answer = 'edit';
     }
@@ -217,14 +221,14 @@ export default function Prescribe() {
           <Link to={`/doctor/patients/${patient.id}`} className="back-link"><Icon name="back" size={16} /> {patient.name}</Link>
           <h1>{rx ? `Prescription #${rx.id}` : 'New prescription'}</h1>
           <p className="muted">
-            {patient.name} · {patient.age}y · {patient.gender} · <span className="mono">{patient.id}</span> · Allergies: <b style={{ color: patient.allergies ? 'var(--red)' : undefined }}>{patient.allergies || 'none recorded'}</b>
+            {patient.name} · {patient.age}y · {patient.gender} · <span className="mono">{patient.id}</span> · Allergies: <b className={patient.allergies ? 'text-danger' : undefined}>{patient.allergies || 'none recorded'}</b>
           </p>
         </div>
         {rx && <span className="badge amber">{rx.status === 'clarification_requested' ? 'Pharmacy query' : 'Pending approval'}</span>}
       </div>
 
       {rx && rx.status === 'clarification_requested' && rx.pharmacy_note && (
-        <Alert kind="error"><b>Pharmacy query:</b> {rx.pharmacy_note}. Revise the prescription and approve again — the pharmacist cannot change medicines or doses.</Alert>
+        <Alert kind="warn"><b>Pharmacy query:</b> {rx.pharmacy_note}. Revise the prescription and approve again — the pharmacist cannot change medicines or doses.</Alert>
       )}
 
       {editable && (
@@ -234,7 +238,7 @@ export default function Prescribe() {
             <button className="small ghost icon-btn" onClick={() => speak(PROMPT)} aria-label="Play prompt"><Icon name="volume" size={18} /></button>
           </div>
           <div className="dictate-row">
-            <MicButton listening={sr.listening} level={level} onStart={startDictation} onStop={sr.stop} disabled={!recognitionSupported || extracting} label="Tap to dictate" />
+            <MicButton listening={sr.listening} level={level} onStart={startDictation} onStop={sr.stop} disabled={!voiceReady() || extracting || sr.transcribing} label={sr.transcribing ? `Transcribing with ${speechEngineName()}…` : 'Tap to dictate'} />
             <div className="stack" style={{ gap: '0.45rem', flex: 1, minWidth: 240 }}>
               <label style={{ margin: 0 }}>Speech language <span className="faint" style={{ fontWeight: 500 }}>· mixed-language dictation supported</span></label>
               <div className="seg">
@@ -245,30 +249,38 @@ export default function Prescribe() {
                 ))}
               </div>
               {sr.listening && level > 0.65 && <div className="noise-warn"><Icon name="alert" size={16} /> Very loud or noisy — move closer to the microphone</div>}
-              {!recognitionSupported && <Alert kind="info">Voice dictation needs Chrome or Edge. Type or paste the dictation below.</Alert>}
+              {!voiceReady() && <Alert kind="info">{voiceUnavailableReason()} Type or paste the dictation below.</Alert>}
             </div>
           </div>
           <div className="field" style={{ marginTop: '0.8rem' }}>
             <label>Dictation transcript (editable)</label>
-            {sr.listening ? (
-              <div className="transcript card flat">{transcript} {sr.finalText} <span className="interim">{sr.interim}</span></div>
+            {sr.listening || sr.transcribing ? (
+              <div className="transcript card flat" aria-live="polite">
+                {transcript} {sr.finalText}{' '}
+                <span className="interim">
+                  {sr.interim || (sr.transcribing ? `Transcribing with ${speechEngineName()}…` : 'Listening… tap the mic when you finish, or pause for 4 seconds.')}
+                </span>
+              </div>
             ) : (
               <textarea value={transcript} onChange={(e) => { setTranscript(e.target.value); setConfidence(null); }} placeholder="Dictate with the microphone, or type here, e.g. “Metformin 500 mg one tablet twice daily after food for 30 days”" />
             )}
           </div>
           <div className="row between">
             <div className="row">
-              <span className="faint" style={{ fontSize: '0.85rem' }}><Icon name="sparkles" size={15} /> Try a sample:</span>
+              <span className="faint text-sm"><Icon name="sparkles" size={15} /> Try a sample:</span>
               {SAMPLES.map(([l, t]) => (
                 <button key={l} className="small" onClick={() => { setTranscript(t); setConfidence(null); }}>{l}</button>
               ))}
             </div>
             <div className="row">
+              <span className="engine-chip" title="Speech-to-text engine">
+                <Icon name="mic" size={14} /> Speech: {speechEngineName()}
+              </span>
               <span className="engine-chip" title={meta.aiKey === 'not_set' ? 'Set ANTHROPIC_API_KEY to enable the AI engine' : ''}>
                 <Icon name="shield" size={14} />{' '}
                 {meta.extractionEngine === 'claude' ? 'Claude AI + safety rules' : meta.aiKey === 'not_set' ? 'AI key not set — using offline rules' : 'Offline rules engine'}
               </span>
-              <button className="primary" onClick={() => extract()} disabled={!transcript.trim() || extracting || sr.listening}>
+              <button className="primary" onClick={() => extract()} disabled={!transcript.trim() || extracting || sr.listening || sr.transcribing}>
                 <Icon name="sparkles" size={18} /> {extracting ? 'Structuring…' : 'Convert to prescription'}
               </button>
             </div>
@@ -296,9 +308,9 @@ export default function Prescribe() {
             <RxItemEditor item={it} index={i} formulary={formulary} onChange={(x) => updateItem(i, x)} onRemove={() => removeItem(i)} onReadBack={doReadBack} readOnly={!editable} />
             {readingIdx === i && (
               <div className="alert info row between" style={{ marginTop: '0.4rem' }}>
-                <span>{sr.listening ? <><Icon name="mic" size={16} /> Say “Confirm” or “Edit”…</> : readBack(it)}</span>
+                <span>{sr.listening ? <><Icon name="mic" size={16} /> Say “Confirm” or “Edit”…</> : sr.transcribing ? 'Checking your answer…' : readBack(it)}</span>
                 <span className="row">
-                  <button className="small success" onClick={() => applyReadBack(i, 'confirm')}>Confirm</button>
+                  <button className="small primary" onClick={() => applyReadBack(i, 'confirm')}>Confirm</button>
                   <button className="small" onClick={() => applyReadBack(i, 'edit')}>Edit</button>
                 </span>
               </div>

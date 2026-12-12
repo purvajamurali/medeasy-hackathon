@@ -1,0 +1,138 @@
+/*
+ * MedEasy design tokens — the only file where raw values may appear.
+ * kit.css is built from these names only (pinned by client/test/kit.test.mjs).
+ * Direction, palette reasons and departures: ./README.md
+ */
+:root {
+  /* ---- neutrals: calm clinic paper ---------------------------------- */
+  --color-page: #f5f7f6;            /* app background */
+  --color-surface: #ffffff;         /* cards, panels, inputs */
+  --color-sunken: #eef2f1;          /* wells, segmented tracks, chips */
+  --color-ink: #14211d;             /* body text — 16.6:1 on surface */
+  --color-ink-2: #44534e;           /* secondary text — 8.1:1 on surface */
+  --color-ink-3: #56645f;           /* tertiary text — 5.8:1 on page */
+  --color-line: #d5ddda;            /* hairlines between rows (decorative) */
+  --color-control-edge: #7d8c87;    /* input / control boundary — 3.5:1 on surface */
+  --color-scrim: rgb(14 26 22 / 0.55);
+
+  /* ---- accent: the one colour that means "press" -------------------- */
+  /* Hue 236° — chosen because no state uses it (green = taken / verified). */
+  --color-accent: #0b5f86;          /* white on it 7.0:1; on surface 7.0:1 */
+  --color-accent-hover: #094a69;    /* white on it 9.6:1 (same hue) */
+  --color-accent-wash: #e7f1f7;     /* selected option fill (hue 234°) */
+  --color-accent-wash-strong: #d3e6f1;
+  --color-on-accent: #ffffff;
+  --color-focus: #0b5f86;           /* focus ring — 6.5:1 on page */
+
+  /* ---- states: they report, never invite a press -------------------- */
+  --color-success: #1d6b3f;         /* taken, verified, dispensed — 6.5:1 */
+  --color-success-wash: #e4f3ea;
+  --color-success-edge: #7fbf98;
+  --color-warning: #7a4a00;         /* needs a look — 7.5:1 */
+  --color-warning-wash: #fff3d6;
+  --color-warning-edge: #e0b252;
+  --color-danger: #a8261b;          /* allergy, help request, error — 7.1:1 */
+  --color-danger-wash: #fcebe9;
+  --color-danger-edge: #e8a39b;
+  --color-danger-solid: #b42318;    /* destructive confirmation fill — white 6.6:1 */
+  --color-on-danger: #ffffff;
+
+  /* ---- data: time of day (dose chart). White text ≥ 4.7:1 on each ---- */
+  --color-morning: #b4520b;
+  --color-afternoon: #8c5e00;
+  --color-evening: #8e3b78;
+  --color-night: #3b3f9e;
+  --color-on-data: #ffffff;
+  --color-slot-off: #eef2f1;
+  --color-slot-off-ink: #6a7873;    /* empty slot glyph (decorative; dash also shown) */
+
+  /* ---- call screen (a phone UI, always dark) ------------------------- */
+  --color-call-bg: #10211c;
+  --color-call-panel: rgb(255 255 255 / 0.08);
+  --color-call-key: rgb(255 255 255 / 0.12);
+  --color-call-ink: #f1f7f5;
+  --color-call-ink-2: #b9cfc8;      /* 9.6:1 on call bg */
+  --color-call-now: #ffd38a;        /* line being read aloud */
+  --color-call-answer: #1d7a46;
+  --color-call-hang: #c0392b;
+  --color-call-hot: #23705c;
+
+  /* ---- type ---------------------------------------------------------- */
+  /* Lexend: designed for reading proficiency; Source Sans 3: open, legible body.
+     Noto Sans Devanagari / Tamil render Hindi and Tamil (Lexend has no Indic glyphs). */
+  --font-display: 'Lexend Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', 'Nirmala UI', sans-serif;
+  --font-body: 'Source Sans 3 Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', 'Nirmala UI', sans-serif;
+
+  --text-xs: 0.8125rem;   /* 13px — the smallest text on any screen */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-md: 1rem;        /* 16px — body */
+  --text-lg: 1.125rem;    /* 18px — patient body */
+  --text-xl: 1.25rem;     /* 20px — section titles */
+  --text-2xl: 1.5rem;     /* 24px — page titles */
+  --text-3xl: 1.875rem;   /* 30px — patient headline */
+  --text-4xl: 2.5rem;     /* 40px — sign-in headline */
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-body: 1.55;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --tracking-tight: -0.01em;
+  --measure: 68ch;        /* longest comfortable line of prose */
+
+  /* ---- space (4px grid) --------------------------------------------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --page-max: 1180px;
+  --page-narrow: 760px;
+  --page-patient: 680px;
+
+  /* ---- radius --------------------------------------------------------- */
+  --radius-sm: 6px;       /* chips inside controls, kbd */
+  --radius-md: 8px;       /* buttons, inputs, segmented options */
+  --radius-lg: 12px;      /* cards and panels */
+  --radius-xl: 20px;      /* patient hero, call screen */
+  --radius-pill: 999px;   /* tags and badges only — a pill is a label, not a button */
+
+  /* ---- elevation ------------------------------------------------------ */
+  --shadow-1: 0 1px 2px rgb(16 40 32 / 0.06);                               /* resting panel */
+  --shadow-2: 0 4px 16px rgb(16 40 32 / 0.10), 0 1px 3px rgb(16 40 32 / 0.08); /* toast, popover */
+  --shadow-3: 0 24px 60px rgb(10 24 20 / 0.28);                             /* dialog, call screen */
+
+  /* ---- motion ---------------------------------------------------------- */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- layers ----------------------------------------------------------- */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-tabbar: 30;
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  /* ---- controls ---------------------------------------------------------- */
+  --control-h: 44px;      /* every touch target (WCAG 2.5.5 / reference rule) */
+  --control-h-lg: 52px;   /* sign-in fields, patient actions */
+  --control-h-xl: 64px;   /* keypad, patient primary */
+  --focus-ring: 3px;
+  --focus-offset: 2px;
+  --border-w: 1px;
+
+  /* ---- icons (stroke icon set in components/Icon.jsx) ------------------- */
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 2;
+}

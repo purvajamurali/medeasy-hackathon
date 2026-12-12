@@ -99,8 +99,8 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
           </div>
         )}
       </div>
-      {item.raw_text && <div className="raw" style={{ marginBottom: '0.5rem' }}>Understood as: “{item.raw_text}”</div>}
-      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0 }}>
+      {item.raw_text && <div className="raw" style={{ marginBottom: 'var(--space-2)' }}>Understood as: “{item.raw_text}”</div>}
+      <fieldset className="bare" disabled={readOnly}>
         <div className="rx-fields">
           <Fld item={item} field="medicine" label="Medicine" onConfirm={confirm}>
             <input list="formulary-names" value={item.medicine_name || ''} onChange={(e) => setMedicine(e.target.value)} placeholder="Search formulary" />
@@ -143,7 +143,7 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
               {Object.entries(TIMING_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Fld>
-          <div className="fld" style={{ gridColumn: 'span 2' }}>
+          <div className="fld span-2">
             <label>Instructions</label>
             <input value={item.instructions || ''} onChange={(e) => onChange({ ...item, instructions: e.target.value })} placeholder="e.g. Complete the full course" />
           </div>
@@ -160,7 +160,7 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
           )}
         </div>
       )}
-      {item.quantity ? <div className="faint" style={{ marginTop: '0.5rem', fontSize: '0.88rem' }}>Quantity to dispense: <b>{item.quantity}</b></div> : null}
+      {item.quantity ? <div className="faint text-sm" style={{ marginTop: 'var(--space-2)' }}>Quantity to dispense: <b>{item.quantity}</b></div> : null}
     </div>
   );
 }

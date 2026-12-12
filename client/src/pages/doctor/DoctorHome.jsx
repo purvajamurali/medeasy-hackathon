@@ -11,7 +11,7 @@ import Icon from '../../components/Icon';
 import MicButton from '../../components/MicButton';
 import { Empty, Loading, StatusBadge, useLoad } from '../../components/ui';
 import { fmtDateTime } from '../../format';
-import { openMicrophone, recognitionSupported, speak, stopSpeaking, useMicLevel, useSpeechRecognition } from '../../voice/speech';
+import { openMicrophone, speak, speechEngineName, stopSpeaking, useMicLevel, useSpeechRecognition, voiceReady, voiceUnavailableReason } from '../../voice/speech';
 
 const LANG = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்' };
 const FILLER = /\b(patient|open|find|search|show|select|prescribe|for|the|please|mr|mrs|ms|shri|smt|thiru|thirumathi|ji|amma|madam|sir)\b/gi;
@@ -36,7 +36,7 @@ async function searchPatients(text) {
 export default function DoctorHome() {
   const { user } = useAuth();
   const nav = useNavigate();
-  const sr = useSpeechRecognition({ lang: 'en-IN', continuous: false });
+  const sr = useSpeechRecognition({ lang: 'en-IN', continuous: false, purpose: 'patient_name' }); // Wispr Flow
   const [stream, setStream] = useState(null);
   const level = useMicLevel(stream);
   const [query, setQuery] = useState('');
@@ -75,10 +75,14 @@ export default function DoctorHome() {
     setHeard('');
     const s = await openMicrophone();
     setStream(s);
-    const r = await sr.start({ lang: 'en-IN', continuous: false, timeoutMs: 8000 });
+    const r = await sr.start({ lang: 'en-IN', continuous: false, timeoutMs: 8000, stream: s, purpose: 'patient_name' });
     if (s) s.getTracks().forEach((t) => t.stop());
     setStream(null);
-    const text = r.text.trim();
+    const text = r.text.trim().replace(/[.!?।]+$/, '');
+    if (!text && r.error) {
+      setNote(`${r.error} Type the name instead.`);
+      return;
+    }
     if (!text) {
       setNote('I did not catch a name. Tap the microphone and say the patient’s name, or type it.');
       return;
@@ -118,7 +122,7 @@ export default function DoctorHome() {
           <p>Say the patient’s name, then dictate the prescription — in English, Hindi, Tamil or a mix.</p>
         </div>
         <div className="doc-voice">
-          <MicButton listening={sr.listening} level={level} onStart={listen} onStop={sr.stop} disabled={!recognitionSupported} label="Say patient name" />
+          <MicButton listening={sr.listening} level={level} onStart={listen} onStop={sr.stop} disabled={!voiceReady() || sr.transcribing} label={sr.transcribing ? `Transcribing with ${speechEngineName()}…` : 'Say patient name'} />
           <div className="doc-type">
             <Icon name="search" size={18} />
             <input
@@ -130,7 +134,8 @@ export default function DoctorHome() {
           </div>
           {sr.listening && <div className="heard live">“{sr.interim || '…'}”</div>}
           {!sr.listening && heard && <div className="heard">Heard: “{heard}”</div>}
-          {!recognitionSupported && <div className="heard">Voice needs Chrome or Edge — type the name instead.</div>}
+          {sr.transcribing && <div className="heard live">Transcribing with {speechEngineName()}…</div>}
+          {!voiceReady() && <div className="heard">{voiceUnavailableReason()} Type the name instead.</div>}
         </div>
       </section>
 
@@ -142,7 +147,7 @@ export default function DoctorHome() {
             <div className="faint">Opening voice prescription in {countdown.n}…</div>
           </div>
           <button className="primary" onClick={() => go(countdown.patient)}><Icon name="mic" size={18} /> Start now</button>
-          <button className="ghost" onClick={cancelCountdown}>Cancel</button>
+          <button onClick={cancelCountdown}>Cancel</button>
         </div>
       )}
       {note && <div className="alert warn"><Icon name="alert" size={18} className="alert-icon" /><div>{note}</div></div>}
@@ -176,9 +181,12 @@ export default function DoctorHome() {
           {queue.loading ? <Loading /> : queue.data.queue.length === 0 ? <Empty icon="checkCircle">You’re all caught up.</Empty> : (
             <ul className="list">
               {queue.data.queue.map((r) => (
-                <li key={r.id} className="clickable-li" onClick={() => nav(r.status === 'clarification_requested' ? `/doctor/prescribe/${r.patient_id}?rx=${r.id}` : `/doctor/prescriptions/${r.id}`)}>
-                  <div className="row between"><b>{r.patient_name}</b><StatusBadge status={r.status} /></div>
-                  <div className="faint" style={{ fontSize: '0.85rem' }}>#{r.id} · {r.item_count} medicine(s) · {fmtDateTime(r.updated_at)}</div>
+                <li key={r.id}>
+                  <div className="row between">
+                    <Link className="row-link" to={r.status === 'clarification_requested' ? `/doctor/prescribe/${r.patient_id}?rx=${r.id}` : `/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link>
+                    <StatusBadge status={r.status} />
+                  </div>
+                  <div className="faint text-sm">#{r.id} · {r.item_count} {r.item_count === 1 ? 'medicine' : 'medicines'} · {fmtDateTime(r.updated_at)}</div>
                   {r.status === 'clarification_requested' && r.pharmacy_note && <div className="pharm-q"><Icon name="package" size={15} /> {r.pharmacy_note}</div>}
                 </li>
               ))}
@@ -191,8 +199,8 @@ export default function DoctorHome() {
           <ul className="list">
             {queue.data && queue.data.recent.map((r) => (
               <li key={r.id}>
-                <div className="row between"><Link to={`/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link><StatusBadge status={r.status} /></div>
-                <div className="faint" style={{ fontSize: '0.85rem' }}>{r.diagnosis || '—'} · {fmtDateTime(r.updated_at)}</div>
+                <div className="row between"><Link className="row-link" to={`/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link><StatusBadge status={r.status} /></div>
+                <div className="faint text-sm">{r.diagnosis || '—'} · {fmtDateTime(r.updated_at)}</div>
               </li>
             ))}
           </ul>

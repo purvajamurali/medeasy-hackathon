@@ -49,12 +49,12 @@ export default function DoctorPatient() {
               </div>
               <ul className="list" style={{ marginTop: '0.3rem' }}>
                 {rx.items.map((it) => (
-                  <li key={it.id} style={{ padding: '0.35rem 0', fontSize: '0.93rem' }}>
+                  <li key={it.id} style={{ padding: 'var(--space-1) 0' }}>
                     <b>{it.medicine_name}</b> {it.strength} — {doseLabel(it)}, {frequencyLabel(it)}{it.timing ? `, ${TIMING_LABEL[it.timing].toLowerCase()}` : ''}, {it.duration_days} days
                   </li>
                 ))}
               </ul>
-              <div className="faint" style={{ fontSize: '0.82rem' }}>By {rx.doctor_name}</div>
+              <div className="faint text-xs">By {rx.doctor_name}</div>
             </div>
           ))}
         </div>
@@ -63,7 +63,7 @@ export default function DoctorPatient() {
             <h3>Allergies</h3>
             {editAllergy === null ? (
               <div className="row between">
-                <span style={{ color: p.allergies ? 'var(--red)' : undefined, fontWeight: 600 }}>{p.allergies || 'None recorded'}</span>
+                <span className={p.allergies ? 'text-danger' : undefined} style={{ fontWeight: 600 }}>{p.allergies || 'None recorded'}</span>
                 <button className="small" onClick={() => setEditAllergy(p.allergies || '')}>Edit</button>
               </div>
             ) : (
@@ -72,16 +72,16 @@ export default function DoctorPatient() {
                 <div className="row"><button className="small primary" onClick={saveAllergy}>Save</button><button className="small" onClick={() => setEditAllergy(null)}>Cancel</button></div>
               </div>
             )}
-            <p className="faint" style={{ fontSize: '0.82rem', marginTop: '0.5rem' }}>Used for automatic allergy checks during prescribing.</p>
+            <p className="faint text-sm" style={{ marginTop: 'var(--space-2)' }}>Used for automatic allergy checks during prescribing.</p>
           </div>
           <div className="card">
             <h3>Reminder adherence</h3>
             {total === 0 ? <p className="faint">No reminder calls yet.</p> : (
               <dl className="kv">
-                <dt>Taken</dt><dd><b style={{ color: 'var(--green)' }}>{a.taken}</b> of {total} ({Math.round((a.taken / total) * 100)}%)</dd>
+                <dt>Taken</dt><dd><b className="text-success">{a.taken}</b> of {total} ({Math.round((a.taken / total) * 100)}%)</dd>
                 <dt>Remind later</dt><dd>{a.later}</dd>
                 <dt>Asked for help</dt><dd>{a.help}</dd>
-                <dt>Missed calls</dt><dd style={{ color: a.missed ? 'var(--red)' : undefined }}>{a.missed}</dd>
+                <dt>Calls not answered</dt><dd className={a.missed ? 'text-warning' : undefined}>{a.missed}</dd>
               </dl>
             )}
           </div>

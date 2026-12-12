@@ -3,14 +3,14 @@ import { NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import { useAuth } from '../../auth';
 import { Alert, Empty, Loading, useToast } from '../../components/ui';
-import { Logo } from '../../components/Layout';
+import { Logo, useFocusOnRouteChange } from '../../components/Layout';
 import Icon, { SLOT_ICON } from '../../components/Icon';
 import DoseClock, { PillGlyph } from '../../components/DoseClock';
 import { patientStrings } from '../../i18n/patient';
 import { fmtDateTime, fmtTime } from '../../format';
 import { hasVoiceFor, SPEECH_LANG, speak, stopSpeaking } from '../../voice/speech';
 import CallScreen from './CallScreen';
-import { ColorTag, colorHex, colorName } from '../../colors';
+import { ColorTag, PALETTE, colorHex, colorName } from '../../colors';
 
 function useNow(ms = 30000) {
   const [now, setNow] = useState(Date.now());
@@ -21,7 +21,8 @@ function useNow(ms = 30000) {
   return now;
 }
 
-const STATUS_TONE = { taken: 'green', missed: 'red', upcoming: 'grey', ringing: 'blue', help: 'red', pending: 'amber' };
+// A slot with no confirmation is "not recorded" (amber): we don't know the dose was missed.
+const STATUS_TONE = { taken: 'green', missed: 'amber', upcoming: 'grey', ringing: 'blue', help: 'red', pending: 'grey' };
 
 function NextDose({ today, t, lang, onTaken }) {
   const now = useNow();
@@ -108,19 +109,19 @@ function Medicines({ data, today, t, lang, onRing, demoMode, onTaken }) {
           </div>
         )}
       </div>
-      {items.length > 0 && <p className="color-hint"><span className="rainbow" /> {t.colorHint}</p>}
+      {items.length > 0 && <p className="color-hint"><span className="rainbow" aria-hidden="true" style={{ '--c1': PALETTE.blue.hex, '--c2': PALETTE.orange.hex, '--c3': PALETTE.green.hex, '--c4': PALETTE.purple.hex }} /> {t.colorHint}</p>}
       {items.length === 0 && <div className="card"><Empty icon="pill">{t.noMedicines}</Empty></div>}
       {data.pendingCount > 0 && <Alert kind="info">{t.pendingNote}</Alert>}
       <div className="stack">
         {items.map((it) => (
-          <article className="card med-card color-coded" key={it.id} style={{ '--c': colorHex(it.color_code) || 'var(--line)' }}>
+          <article className="card med-card color-coded" key={it.id} style={{ '--c': colorHex(it.color_code) || 'var(--color-line)' }}>
             <PillGlyph name={it.medicine_name} unit={it.dose_unit} size={56} color={colorHex(it.color_code)} />
             <div>
               <div className="med-name">{it.medicine_name} <span className="faint">{it.strength}</span></div>
               <ColorTag code={it.color_code} lang={lang} big />
               <DoseClock item={it} lang={lang} labels={t.slot} />
               <div className="med-line" lang={lang}>{it.line}</div>
-              {lang !== 'en' && <div className="faint" style={{ fontSize: '0.85rem' }}>{it.line_en}</div>}
+              {lang !== 'en' && <div className="faint text-sm">{it.line_en}</div>}
               <div className="row" style={{ marginTop: '0.6rem' }}>
                 <button className="small" onClick={() => listen(it.id, it.line, 0.95)}><Icon name={playing === it.id ? 'stop' : 'volume'} size={16} /> {t.listen}</button>
                 <button className="small" onClick={() => listen(`${it.id}s`, it.line, 0.7)} aria-label={t.listenSlow}><Icon name="slow" size={16} /> {t.slow}</button>
@@ -194,6 +195,7 @@ export default function PatientHome() {
   const lang = data ? data.patient.preferred_language : 'en';
   const t = patientStrings(lang);
   const [demoMode, setDemoMode] = useState(false);
+  const mainRef = useFocusOnRouteChange();
 
   const load = useCallback(() => {
     api.get('/me/medicines').then(setData);
@@ -244,16 +246,17 @@ export default function PatientHome() {
   if (!data) return <Loading />;
   return (
     <div className="app-shell role-patient patient" lang={lang}>
+      <a className="skip-link" href="#main">{t.skipToContent}</a>
       <header className="topbar">
         <span className="brand"><Logo /> <span className="brand-text">MedEasy</span></span>
-        <nav className="nav patient-tabs">
+        <nav className="nav patient-tabs" aria-label={t.menu}>
           <NavLink to="/patient" end><Icon name="home" size={20} /><span>{t.home}</span></NavLink>
           <NavLink to="/patient/help"><Icon name="help" size={20} /><span>{t.help}</span></NavLink>
         </nav>
         <span className="spacer" />
-        <button className="small ghost icon-btn" onClick={out} aria-label={t.signOut} title={t.signOut}><Icon name="logout" size={18} /></button>
+        <button className="ghost icon-btn" onClick={out} aria-label={t.signOut} title={t.signOut}><Icon name="logout" size={20} /></button>
       </header>
-      <main className="main">
+      <main className="main" id="main" tabIndex={-1} ref={mainRef}>
         <h1 className="hello">{t.hello(data.patient.name.split(' ')[0])}</h1>
         <Routes>
           <Route index element={<Medicines data={data} today={today} t={t} lang={lang} onRing={ring} demoMode={demoMode} onTaken={markTaken} />} />

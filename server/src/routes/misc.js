@@ -25,6 +25,9 @@ router.get('/meta', (req, res) => {
     extractionEngine: config.extraction.engine === 'claude' && config.extraction.anthropicApiKey ? 'claude' : 'rules',
     // The AI engine is optional: without a key the app runs fully on its offline rules.
     aiKey: config.extraction.engine === 'claude' && !config.extraction.anthropicApiKey ? 'not_set' : config.extraction.anthropicApiKey ? 'set' : 'not_needed',
+    // Speech-to-text engine for all voice input. "wispr" = Wispr Flow Voice API (via this server).
+    speechEngine: config.speech.engine,
+    speechKey: config.speech.engine !== 'wispr' ? 'not_needed' : config.speech.wisprApiKey ? 'set' : 'not_set',
   });
 });
 

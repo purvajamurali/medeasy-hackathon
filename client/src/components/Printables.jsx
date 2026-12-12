@@ -65,7 +65,7 @@ export function PatientCard({ patient, pin }) {
               App PIN <span className="mono">{pin}</span>
             </div>
           )}
-          <div className="faint" style={{ fontSize: '0.78rem', marginTop: 6 }}>Registered {fmtDate(patient.created_at)}</div>
+          <div className="faint text-xs" style={{ marginTop: 'var(--space-1)' }}>Registered {fmtDate(patient.created_at)}</div>
         </div>
         <Qr text={patient.id} size={92} />
       </div>
@@ -94,7 +94,7 @@ export function PrescriptionSheet({ rx }) {
         <div><span>Patient ID</span><b className="mono">{rx.patient_id}</b></div>
         <div><span>Prescription</span>#{rx.id} · {fmtDateTime(rx.approved_at || rx.created_at)}</div>
         <div><span>Diagnosis</span>{rx.diagnosis || '—'}</div>
-        {rx.allergies && <div><span>Allergies</span><b style={{ color: '#b42318' }}>{rx.allergies}</b></div>}
+        {rx.allergies && <div><span>Allergies</span><b className="text-danger">{rx.allergies}</b></div>}
       </div>
       <table className="rx-print-table">
         <thead>
@@ -144,7 +144,7 @@ export function MedicineLabels({ rx }) {
   return (
     <div className="label-sheet">
       {rx.items.map((it) => (
-        <div key={it.id} className="med-label" style={{ '--c': colorHex(it.color_code) || '#555' }}>
+        <div key={it.id} className="med-label" style={{ '--c': colorHex(it.color_code) || 'var(--color-ink-2)' }}>
           <div className="ml-band">
             <span>{labelText(it.color_code, lang)}</span>
             <span>{labelText(it.color_code)}</span>

@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api';
 import { Empty, ErrorBox, Loading, StatusBadge, useLoad } from '../../components/ui';
 import { fmtDateTime } from '../../format';
@@ -6,19 +6,19 @@ import { fmtDateTime } from '../../format';
 function Section({ title, rows, hint, nav }) {
   return (
     <div className="card">
-      <h2>{title} <span className="faint" style={{ fontWeight: 500 }}>({rows.length})</span></h2>
+      <h2>{title} <span className="faint">({rows.length})</span></h2>
       {hint && <p className="muted">{hint}</p>}
       {rows.length === 0 ? <Empty>None</Empty> : (
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Rx</th><th>Patient</th><th>Doctor</th><th>Medicines</th><th>Updated</th><th>Status</th></tr></thead>
+            <thead><tr><th>Rx</th><th>Patient</th><th>Doctor</th><th className="num">Medicines</th><th>Updated</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => nav(`/pharmacist/prescriptions/${r.id}`)}>
-                  <td className="mono">#{r.id}{r.revision > 1 && <span className="badge blue" style={{ marginLeft: 4 }}>rev {r.revision}</span>}</td>
-                  <td><b>{r.patient_name}</b> <span className="faint">{r.age}{r.gender[0].toUpperCase()}</span><div className="faint mono" style={{ fontSize: '0.8rem' }}>{r.patient_id}</div></td>
+                  <td className="mono">#{r.id}{r.revision > 1 && <> <span className="badge blue">revision {r.revision}</span></>}</td>
+                  <td><Link className="row-link" to={`/pharmacist/prescriptions/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.patient_name}</Link><div className="faint text-sm">{r.age} y · {r.gender} · <span className="mono">{r.patient_id}</span></div></td>
                   <td>{r.doctor_name}</td>
-                  <td>{r.item_count}</td>
+                  <td className="num">{r.item_count}</td>
                   <td>{fmtDateTime(r.updated_at)}</td>
                   <td><StatusBadge status={r.status} /></td>
                 </tr>

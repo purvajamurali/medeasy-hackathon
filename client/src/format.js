@@ -27,14 +27,14 @@ export const STATUS_LABEL = {
 export const STATUS_TONE = {
   pending_approval: 'amber',
   approved: 'blue',
-  clarification_requested: 'red',
+  clarification_requested: 'amber', // needs the doctor's attention, not an alarm
   dispensed: 'green',
   completed: 'grey',
   cancelled: 'grey',
 };
 
 export const FLAG_LABEL = {
-  unanswered_calls: 'Missed calls',
+  unanswered_calls: 'Calls not answered',
   help_request: 'Help requested',
   medication_problem: 'Medication problem',
   partial_dispense: 'Partial supply',
