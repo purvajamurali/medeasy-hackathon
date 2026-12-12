@@ -130,8 +130,8 @@ export default function FrontDesk() {
                   <span className="badge grey" lang={p.preferred_language}>{LANG[p.preferred_language]}</span>
                   <span className="faint hide-sm">{fmtDate(p.created_at)}</span>
                   <div className="row">
-                    <button className="small" onClick={() => setPrinting(p)} title="Print patient card"><Icon name="printer" size={16} /></button>
-                    <Link className="btn small" to={`/staff/patients/${p.id}`}>Open</Link>
+                    <button className="small icon-btn" onClick={() => setPrinting(p)} title="Print patient card" aria-label={`Print card for ${p.name}`}><Icon name="printer" size={18} /></button>
+                    <Link className="btn small" to={`/staff/patients/${p.id}`} aria-label={`Open ${p.name}`}>Open</Link>
                   </div>
                 </li>
               ))}

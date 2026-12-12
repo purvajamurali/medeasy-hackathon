@@ -47,6 +47,7 @@ function createApp() {
   api.use('/pharmacy', authenticate, require('./routes/pharmacy'));
   api.use('/me', authenticate, require('./routes/patient-portal'));
   api.use('/followup', authenticate, require('./routes/followup'));
+  api.use('/voice', authenticate, require('./routes/voice'));
   api.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use('/api', api);
 
@@ -64,8 +65,10 @@ function createApp() {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     const status = err.status || err.statusCode || 500;
-    if (status >= 500) console.error(err);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : err.message, details: err.details });
+    // `expose` marks 5xx errors whose message is safe and useful to show (e.g. "Wispr Flow is not reachable").
+    if (status >= 500 && err.expose) console.warn(`[medeasy] ${status} ${err.message}`);
+    else if (status >= 500) console.error(err);
+    res.status(status).json({ error: status >= 500 && !err.expose ? 'Something went wrong. Please try again.' : err.message, details: err.details });
   });
   void requireRole;
   return app;

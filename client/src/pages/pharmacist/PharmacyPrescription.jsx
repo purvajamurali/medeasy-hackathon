@@ -95,7 +95,7 @@ export default function PharmacyPrescription() {
       {rx.status === 'clarification_requested' && <Alert kind="warn">Waiting for the doctor: {rx.pharmacy_note}</Alert>}
       {['dispensed', 'completed', 'approved'].includes(rx.status) && (
         <div className="row" style={{ justifyContent: 'flex-end', marginBottom: '0.6rem' }}>
-          <button className="primary" onClick={() => setLabels(true)}><Icon name="printer" size={17} /> Print colour labels</button>
+          <button onClick={() => setLabels(true)}><Icon name="printer" size={18} /> Print colour labels</button>
           <button onClick={() => setPrinting(true)}><Icon name="printer" size={17} /> Print patient sheet ({rx.preferred_language === 'ta' ? 'தமிழ்' : rx.preferred_language === 'hi' ? 'हिन्दी' : 'English'})</button>
         </div>
       )}
@@ -116,7 +116,7 @@ export default function PharmacyPrescription() {
           const st = STATUS[it.pharmacy_status];
           const enough = it.stock !== null && (it.quantity === null || it.stock >= it.quantity);
           return (
-            <div key={it.id} className="card color-coded" style={{ '--c': colorHex(it.color_code) || 'var(--line)' }}>
+            <div key={it.id} className="card color-coded" style={{ '--c': colorHex(it.color_code) || 'var(--color-line)' }}>
               <div className="row between" style={{ alignItems: 'flex-start' }}>
                 <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
                   <PillGlyph name={it.medicine_name} unit={it.dose_unit} size={40} color={colorHex(it.color_code)} />
@@ -127,7 +127,7 @@ export default function PharmacyPrescription() {
                   {it.color_code && (
                     <div className="row" style={{ marginTop: '0.4rem' }}>
                       <ColorTag code={it.color_code} big />
-                      <span className="faint" style={{ fontSize: '0.85rem' }}>Stick this colour label on the strip / bottle — the patient's app shows the same colour.</span>
+                      <span className="faint text-sm">Stick this colour label on the strip / bottle — the patient's app shows the same colour.</span>
                     </div>
                   )}
                   </div>
@@ -185,7 +185,7 @@ export default function PharmacyPrescription() {
               <input type="number" min="1" max={it.quantity || undefined} style={{ width: 100 }} value={qty[it.id] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [it.id]: e.target.value }))} />
             </div>
           ))}
-          <label>Note {rx.items.some((i) => i.quantity && Number(qty[i.id]) < i.quantity) && <span style={{ color: 'var(--red)' }}>(required for partial supply)</span>}</label>
+          <label>Note {rx.items.some((i) => i.quantity && Number(qty[i.id]) < i.quantity) && <span className="text-danger">(required for partial supply)</span>}</label>
           <input value={dNote} onChange={(e) => setDNote(e.target.value)} placeholder="e.g. Remaining 30 tablets on 15 Dec" />
         </Modal>
       )}

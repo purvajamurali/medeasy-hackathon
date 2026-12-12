@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
-import { hasVoiceFor, recognitionSupported, ringTone, SPEECH_LANG, speak, stopSpeaking, useSpeechRecognition } from '../../voice/speech';
+import { hasVoiceFor, ringTone, SPEECH_LANG, speak, stopSpeaking, useSpeechRecognition, voiceReady } from '../../voice/speech';
 import { patientStrings } from '../../i18n/patient';
 import Icon from '../../components/Icon';
 import { Logo } from '../../components/Layout';
@@ -23,10 +23,10 @@ export default function CallScreen({ call: initial, onDone }) {
   const [slow, setSlow] = useState(false);
   const slowRef = useRef(false);
   slowRef.current = slow;
-  const [keypadOnly, setKeypadOnly] = useState(!recognitionSupported);
+  const [keypadOnly, setKeypadOnly] = useState(!voiceReady());
   const [failures, setFailures] = useState(0);
   const [caption, setCaption] = useState(null);
-  const sr = useSpeechRecognition({ lang: tag, continuous: false });
+  const sr = useSpeechRecognition({ lang: tag, continuous: false, purpose: 'reply' }); // Wispr Flow
   const token = useRef(0);
   const finished = useRef(false);
   const noVoice = !hasVoiceFor(tag);
@@ -41,7 +41,7 @@ export default function CallScreen({ call: initial, onDone }) {
     const stop = ringTone();
     return stop;
   }, [phase]);
-  useEffect(() => () => { token.current++; stopSpeaking(); sr.stop(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { token.current++; stopSpeaking(); sr.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const say = (text, my) => (my === token.current ? speak(text, { lang: tag, rate: slowRef.current ? 0.72 : 0.95 }) : Promise.resolve());
   const logEvent = (event, detail) => api.post(`/me/call/${id}/event`, { event, detail }).catch(() => {});
@@ -51,7 +51,7 @@ export default function CallScreen({ call: initial, onDone }) {
       finished.current = true;
       const my = ++token.current;
       stopSpeaking();
-      sr.stop();
+      sr.cancel();
       setPhase('closing');
       setCaption(text);
       await speak(text, { lang: tag, rate: slowRef.current ? 0.72 : 0.95 });
@@ -77,7 +77,7 @@ export default function CallScreen({ call: initial, onDone }) {
   const listen = async (my, fails) => {
     if (my !== token.current || finished.current) return;
     setPhase('listening');
-    const r = await sr.start({ lang: tag, continuous: false, timeoutMs: 7000 });
+    const r = await sr.start({ lang: tag, continuous: false, timeoutMs: 7000, purpose: 'reply' });
     if (my !== token.current || finished.current) return;
     if (r.text) {
       const res = await api.post(`/me/call/${id}/voice`, { transcript: r.text, confidence: r.confidence ?? undefined });
@@ -102,7 +102,7 @@ export default function CallScreen({ call: initial, onDone }) {
   const play = async (from = 0) => {
     const my = ++token.current;
     stopSpeaking();
-    sr.stop();
+    sr.cancel();
     setCaption(null);
     setPhase('playing');
     for (let i = from; i < segments.length; i++) {
@@ -172,11 +172,11 @@ export default function CallScreen({ call: initial, onDone }) {
         <div className={`caller ${phase === 'ringing' ? 'ringing' : ''}`}>
           <div className="avatar"><Logo size={46} /></div>
           <h2 style={{ margin: 0 }}>MedEasy</h2>
-          <div style={{ color: '#a9c6bd' }}>{phase === 'ringing' ? t.incoming : phase === 'closing' ? '…' : '00:' + String(Math.max(0, segment + 1) * 7).padStart(2, '0')}</div>
+          <div className="call-time" aria-live="off">{phase === 'ringing' ? t.incoming : phase === 'closing' ? '…' : '00:' + String(Math.max(0, segment + 1) * 7).padStart(2, '0')}</div>
         </div>
 
         {phase === 'ringing' ? (
-          <div className="row" style={{ justifyContent: 'space-around', marginTop: '2rem' }}>
+          <div className="call-actions">
             <div className="call-act">
               <button className="round hang" onClick={decline} aria-label={t.decline}><Icon name="phoneOff" size={30} /></button>
               <span>{t.decline}</span>
@@ -188,7 +188,7 @@ export default function CallScreen({ call: initial, onDone }) {
           </div>
         ) : (
           <>
-            {noVoice && <div className="caption" style={{ minHeight: 0, fontSize: '0.85rem', marginBottom: '0.5rem', color: '#ffd38a' }}>{t.noCaptionsVoice}</div>}
+            {noVoice && <div className="caption notice">{t.noCaptionsVoice}</div>}
             <div className="caption" aria-live="polite">
               {caption ? (
                 <span className="now">{caption}</span>
@@ -201,7 +201,7 @@ export default function CallScreen({ call: initial, onDone }) {
                 ))
               )}
             </div>
-            {phase === 'listening' && <div className="listening"><Icon name="mic" size={16} /> {t.speakNow} {sr.interim}</div>}
+            {phase === 'listening' && <div className="listening"><Icon name="mic" size={16} /> {t.speakNow} {sr.interim}{sr.transcribing ? ' …' : ''}</div>}
             {keypadOnly && <div className="listening"><Icon name="keyboard" size={16} /> {t.keypadOnly}</div>}
 
             <div className="keypad">
@@ -212,14 +212,14 @@ export default function CallScreen({ call: initial, onDone }) {
                 </button>
               ))}
             </div>
-            <div className="row" style={{ justifyContent: 'center', marginTop: '0.8rem' }}>
+            <div className="row call-controls">
               <button className={`small ${slow ? 'on' : ''}`} onClick={() => { setSlow((s) => !s); logEvent('slow_playback'); }}><Icon name="slow" size={16} /> {t.slow}</button>
               <button className="small" onClick={() => key('9')}><Icon name="repeat" size={16} /> {t.repeat}</button>
-              <button className="small hang" onClick={() => { token.current++; stopSpeaking(); sr.stop(); onDone(null); }}><Icon name="phoneOff" size={16} /> {t.hangUp}</button>
+              <button className="small hang" onClick={() => { token.current++; stopSpeaking(); sr.cancel(); onDone(null); }}><Icon name="phoneOff" size={16} /> {t.hangUp}</button>
             </div>
             {(keypadOnly || failures > 0) && (
               <div className="langs">
-                <span style={{ fontSize: '0.8rem', color: '#a9c6bd', alignSelf: 'center' }}><Icon name="globe" size={14} /> {t.chooseLanguage}:</span>
+                <span className="text-sm"><Icon name="globe" size={14} /> {t.chooseLanguage}:</span>
                 {LANG_BTN.map(([l, label]) => (
                   <button key={l} className={`small ${l === lang ? 'on' : ''}`} onClick={() => switchLang(l)}>{label}</button>
                 ))}

@@ -6,12 +6,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, body) {
+async function request(method, url, body, contentType) {
+  // contentType set => body is sent as-is (e.g. a WAV Blob); otherwise as JSON.
+  const raw = contentType !== undefined;
   const res = await fetch(`/api${url}`, {
     method,
     credentials: 'same-origin',
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: raw ? { 'Content-Type': contentType } : body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    body: raw ? body : body !== undefined ? JSON.stringify(body) : undefined,
   });
   let data = null;
   try {
@@ -30,4 +32,5 @@ export const api = {
   get: (u) => request('GET', u),
   post: (u, b = {}) => request('POST', u, b),
   put: (u, b = {}) => request('PUT', u, b),
+  postAudio: (u, wavBlob) => request('POST', u, wavBlob, 'audio/wav'),
 };

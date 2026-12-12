@@ -1,5 +1,5 @@
 # MedEasy — `docker compose up --build`, then open http://localhost:3000
-# No .env file and no API keys are needed: every setting below has a default.
+# Voice input uses Wispr Flow: put WISPR_API_KEY in .env (everything else has a default).
 #
 # Microphone / speech features need a secure context: http://localhost works,
 # but phones or other PCs on your network need HTTPS — start the optional proxy:
@@ -20,6 +20,9 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       SEED_ON_START: ${SEED_ON_START:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SPEECH_ENGINE: ${SPEECH_ENGINE:-wispr}
+      WISPR_API_KEY: ${WISPR_API_KEY:-}
+      WISPR_API_URL: ${WISPR_API_URL:-https://platform-api.wisprflow.ai/api/v1/dash}
       EXTRACTION_ENGINE: ${EXTRACTION_ENGINE:-rules}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}

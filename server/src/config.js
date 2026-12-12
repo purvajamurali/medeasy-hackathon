@@ -2,6 +2,11 @@ const path = require('path');
 
 const bool = (v, d) => (v === undefined ? d : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()));
 const int = (v, d) => (v === undefined || v === '' ? d : parseInt(v, 10));
+// Empty values and the placeholders from .env.example count as "not set".
+const secret = (v) => {
+  const s = String(v || '').trim();
+  return !s || /^your-|replace-with/i.test(s) ? '' : s;
+};
 
 const config = {
   env: process.env.NODE_ENV || 'development',
@@ -41,6 +46,18 @@ const config = {
     // Placeholder values from .env.example (e.g. 'your-anthropic-api-key-here') count as "not set".
     anthropicApiKey: /^sk-/.test(process.env.ANTHROPIC_API_KEY || '') ? process.env.ANTHROPIC_API_KEY : '',
     anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
+  },
+
+  // Speech-to-text. All voice input (doctor dictation, read-back confirmation,
+  // patient replies on reminder calls) is transcribed by the Wispr Flow Voice API.
+  // The browser records audio and sends it to this server, which calls Wispr with
+  // the key — the key never reaches the browser.
+  speech: {
+    // "wispr" (default). "browser" is a developer fallback (Chrome Web Speech API) for running without a key.
+    engine: String(process.env.SPEECH_ENGINE || 'wispr').toLowerCase() === 'browser' ? 'browser' : 'wispr',
+    wisprApiKey: secret(process.env.WISPR_API_KEY),
+    wisprApiUrl: String(process.env.WISPR_API_URL || 'https://platform-api.wisprflow.ai/api/v1/dash').replace(/\/+$/, ''),
+    timeoutMs: int(process.env.WISPR_TIMEOUT_MS, 30000),
   },
 };
 

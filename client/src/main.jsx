@@ -1,7 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
-import './styles.css';
+// Fonts are self-hosted (no CDN: works offline and under the app's CSP).
+import '@fontsource-variable/lexend';
+import '@fontsource-variable/source-sans-3';
+import '@fontsource-variable/noto-sans-devanagari';
+import '@fontsource-variable/noto-sans-tamil';
+import './design/tokens.css';
+import './design/kit.css';
 import { AuthProvider, HOME, RequireRole, useAuth } from './auth';
 import { ToastProvider } from './components/ui';
 import Layout from './components/Layout';
@@ -33,10 +39,10 @@ function Forbidden() {
   const { user } = useAuth();
   return (
     <div className="main narrow" style={{ paddingTop: '4rem', textAlign: 'center' }}>
-      <h1>Access denied</h1>
-      <p className="muted">Your role does not have permission to open this page. This attempt has been recorded.</p>
+      <h1>This page is for another role</h1>
+      <p className="muted">Your account can’t open it. Pages are role-based to protect patient privacy, and every visit is logged.</p>
       <Link className="btn primary" to={user ? HOME[user.role] : '/login'}>
-        Go to my dashboard
+        Go to my home page
       </Link>
     </div>
   );
@@ -45,8 +51,9 @@ function Forbidden() {
 function NotFound() {
   return (
     <div className="main narrow" style={{ paddingTop: '4rem', textAlign: 'center' }}>
-      <h1>Page not found</h1>
-      <Link to="/">Back to MedEasy</Link>
+      <h1>We couldn’t find that page</h1>
+      <p className="muted">The link may be old or mistyped.</p>
+      <Link className="btn primary" to="/">Back to MedEasy</Link>
     </div>
   );
 }

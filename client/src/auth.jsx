@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { api } from './api';
+import { configureVoice } from './voice/speech';
 
 const AuthContext = createContext(null);
 
@@ -24,7 +25,13 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     refresh();
-    api.get('/meta').then(setMeta).catch(() => {});
+    api
+      .get('/meta')
+      .then((m) => {
+        configureVoice(m); // speech-to-text engine (Wispr Flow) before pages render with it
+        setMeta(m);
+      })
+      .catch(() => {});
     const onUnauth = () => setUser(null);
     window.addEventListener('medeasy:unauthorized', onUnauth);
     return () => window.removeEventListener('medeasy:unauthorized', onUnauth);
