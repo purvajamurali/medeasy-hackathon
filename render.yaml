@@ -21,3 +21,6 @@ services:
         value: "true"
       - key: SEED_ON_START
         value: "true"
+      # Wispr Flow speech-to-text key — Render asks for it when the Blueprint is created.
+      - key: WISPR_API_KEY
+        sync: false

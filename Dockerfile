@@ -28,6 +28,7 @@ WORKDIR /app/server
 COPY --from=server-deps /app/server/node_modules ./node_modules
 COPY server/package.json ./
 COPY server/src ./src
+COPY server/scripts ./scripts
 COPY --from=client /app/client/dist /app/client/dist
 RUN mkdir -p /data && chown -R node:node /data
 USER node
