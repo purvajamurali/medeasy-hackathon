@@ -40,6 +40,89 @@ router.get('/medicines', (req, res) => {
   res.json({ patient, active, upcoming, pendingCount });
 });
 
+/**
+ * The patient's own profile: who they are, their care team, active conditions and
+ * a 7-day dose summary. Read-only — corrections go through the registration desk.
+ */
+router.get('/profile', (req, res) => {
+  const db = getDb();
+  const patient = db
+    .prepare('SELECT id, name, age, gender, mobile, address, preferred_language, allergies, consent_given, consent_at, created_at FROM patients WHERE id = ?')
+    .get(req.user.patient_id);
+  if (!patient) throw new HttpError(404, 'Patient record not found');
+
+  const careTeam = db
+    .prepare(
+      `SELECT u.full_name AS name, MAX(p.created_at) AS last_visit, COUNT(*) AS visits
+         FROM prescriptions p JOIN users u ON u.id = p.doctor_id
+        WHERE p.patient_id = ? AND p.status != 'cancelled'
+        GROUP BY u.id ORDER BY last_visit DESC LIMIT 5`,
+    )
+    .all(patient.id);
+
+  const conditions = db
+    .prepare(
+      `SELECT diagnosis, status, created_at FROM prescriptions
+        WHERE patient_id = ? AND diagnosis IS NOT NULL AND diagnosis != '' AND status != 'cancelled'
+        ORDER BY created_at DESC LIMIT 6`,
+    )
+    .all(patient.id)
+    .map((r) => ({ diagnosis: r.diagnosis, active: r.status !== 'completed', since: r.created_at }));
+
+  const activeMedicines = db
+    .prepare(
+      `SELECT COUNT(*) c FROM prescription_items i JOIN prescriptions p ON p.id = i.prescription_id
+        WHERE p.patient_id = ? AND p.status = 'dispensed'`,
+    )
+    .get(patient.id).c;
+
+  // Last 7 local days: doses confirmed vs. reminders that have already happened.
+  const today = time.localDate();
+  const days = [];
+  for (let k = 6; k >= 0; k -= 1) {
+    const from = time.atLocal(today, '00:00', -k);
+    const to = time.atLocal(today, '00:00', -k + 1);
+    const rows = db
+      .prepare(
+        `SELECT slot, status, response FROM reminders
+          WHERE patient_id = ? AND kind != 'demo' AND status != 'cancelled'
+            AND scheduled_at >= ? AND scheduled_at < ?`,
+      )
+      .all(patient.id, time.iso(from), time.iso(to));
+    const slots = new Map();
+    for (const r of rows) {
+      const s = slots.get(r.slot) || { taken: false, help: false, done: false };
+      if (r.response === 'taken') s.taken = true;
+      if (r.response === 'help') s.help = true;
+      if (!['scheduled', 'ringing'].includes(r.status)) s.done = true;
+      slots.set(r.slot, s);
+    }
+    const all = [...slots.values()];
+    days.push({
+      date: time.localDate(from),
+      planned: all.length,
+      taken: all.filter((s) => s.taken).length,
+      due: all.filter((s) => s.done || s.taken).length,
+      help: all.some((s) => s.help),
+    });
+  }
+
+  const next = db
+    .prepare("SELECT slot, scheduled_at FROM reminders WHERE patient_id = ? AND status = 'scheduled' ORDER BY scheduled_at LIMIT 1")
+    .get(patient.id);
+
+  res.json({
+    patient,
+    hospital: { name: config.hospitalName, address: config.hospitalAddress },
+    careTeam,
+    conditions,
+    activeMedicines,
+    week: days,
+    nextReminder: next || null,
+    slotTimes: config.slotTimes,
+  });
+});
+
 router.get('/reminders', (req, res) => {
   const rows = getDb()
     .prepare("SELECT id, slot, scheduled_at, status, attempt, kind, response, response_channel, responded_at FROM reminders WHERE patient_id = ? AND status NOT IN ('scheduled') ORDER BY scheduled_at DESC LIMIT 60")

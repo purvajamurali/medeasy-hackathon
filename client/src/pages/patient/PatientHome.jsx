@@ -10,6 +10,7 @@ import { patientStrings } from '../../i18n/patient';
 import { fmtDateTime, fmtTime } from '../../format';
 import { hasVoiceFor, SPEECH_LANG, speak, stopSpeaking } from '../../voice/speech';
 import CallScreen from './CallScreen';
+import PatientProfile from './PatientProfile';
 import { ColorTag, PALETTE, colorHex, colorName } from '../../colors';
 
 function useNow(ms = 30000) {
@@ -251,15 +252,20 @@ export default function PatientHome() {
         <span className="brand"><Logo /> <span className="brand-text">MedEasy</span></span>
         <nav className="nav patient-tabs" aria-label={t.menu}>
           <NavLink to="/patient" end><Icon name="home" size={20} /><span>{t.home}</span></NavLink>
+          <NavLink to="/patient/profile"><Icon name="idCard" size={20} /><span>{t.profile}</span></NavLink>
           <NavLink to="/patient/help"><Icon name="help" size={20} /><span>{t.help}</span></NavLink>
         </nav>
         <span className="spacer" />
         <button className="ghost icon-btn" onClick={out} aria-label={t.signOut} title={t.signOut}><Icon name="logout" size={20} /></button>
       </header>
       <main className="main" id="main" tabIndex={-1} ref={mainRef}>
-        <h1 className="hello">{t.hello(data.patient.name.split(' ')[0])}</h1>
+        <Routes>
+          <Route path="profile" element={<h1 className="hello">{t.profile}</h1>} />
+          <Route path="*" element={<h1 className="hello">{t.hello(data.patient.name.split(' ')[0])}</h1>} />
+        </Routes>
         <Routes>
           <Route index element={<Medicines data={data} today={today} t={t} lang={lang} onRing={ring} demoMode={demoMode} onTaken={markTaken} />} />
+          <Route path="profile" element={<PatientProfile t={t} lang={lang} onSignOut={out} />} />
           <Route path="help" element={<Help t={t} lang={lang} />} />
         </Routes>
       </main>
