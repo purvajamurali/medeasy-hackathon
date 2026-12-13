@@ -350,6 +350,8 @@ dialog.modal[open] { animation: dialog-in var(--duration-base) var(--ease-out); 
 @media (max-width: 640px) { .landing-hero h1 { font-size: var(--text-3xl); } }
 .role-stage { max-width: var(--page-max); margin: var(--space-8) auto 0; padding: 0 var(--space-5); }
 .who-title { font-size: var(--text-xl); margin-bottom: var(--space-4); }
+.signed-in-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); background: var(--color-sunken); border: var(--border-w) solid var(--color-line); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-6); font-size: var(--text-md); }
+.signed-in-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .role-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
 @media (max-width: 960px) { .role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .role-grid { grid-template-columns: 1fr; } }

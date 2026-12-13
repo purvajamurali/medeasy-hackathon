@@ -1,5 +1,5 @@
 /**
- * Landing / sign-in. Step 1: "Who's signing in?" (four role cards).
+ * Landing / sign-in (shown at / and /login, also when signed in). Step 1: "Who's signing in?" (four role cards).
  * Step 2: a sign-in form worded for that role. The server checks the account
  * really has the chosen role.
  */
@@ -58,7 +58,7 @@ const FLOW = [
 ];
 
 export default function Login() {
-  const { login, meta } = useAuth();
+  const { login, logout, user, loading, meta } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const fromPath = (params.get('next') || '').split('/')[1];
@@ -93,6 +93,15 @@ export default function Login() {
     }
   };
 
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await logout();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="landing">
       <header className="landing-top">
@@ -116,7 +125,21 @@ export default function Login() {
       <section className={`role-stage ${R ? 'picked' : ''}`}>
         {!R ? (
           <>
-            <h2 className="who-title">Who’s signing in?</h2>
+            {!loading && user && (
+              <div className={`signed-in-bar role-${user.role}`}>
+                <span>
+                  Signed in as <b>{user.fullName}</b> · {ROLES.find((r) => r.id === user.role)?.title || user.role}
+                </span>
+                <span className="signed-in-actions">
+                  <button className="primary" onClick={() => nav(HOME[user.role])}>
+                    Continue as {(ROLES.find((r) => r.id === user.role)?.title || user.role).toLowerCase()}{' '}
+                    <Icon name="back" size={16} style={{ transform: 'rotate(180deg)' }} />
+                  </button>
+                  <button className="ghost" onClick={signOut} disabled={busy}><Icon name="logout" size={16} /> Sign out</button>
+                </span>
+              </div>
+            )}
+            <h2 className="who-title">{user ? 'Or sign in as someone else' : 'Who’s signing in?'}</h2>
             <div className="role-grid">
               {ROLES.map((r) => (
                 <button key={r.id} className={`role-card role-${r.id}`} onClick={() => setRole(r.id)}>
