@@ -146,7 +146,7 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
           <button className="primary big" disabled={!canSubmit || busy}>
             <Icon name="check" /> {busy ? 'Registering…' : 'Register & generate ID'}
           </button>
-          {onCancel && <button type="button" className="ghost" onClick={onCancel}>Cancel</button>}
+          {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
           {!filled ? <span className="faint">Fill all fields marked *</span> : !consent ? <span className="faint">Consent is required.</span> : null}
         </div>
       </form>
@@ -164,10 +164,10 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
                   <li key={m.id} className="row between">
                     <div>
                       <b>{m.name}</b> <span className="faint">{m.age}{m.gender[0].toUpperCase()}</span>
-                      <div className="faint mono" style={{ fontSize: '0.85rem' }}>{m.id} · {m.mobile}</div>
+                      <div className="faint mono text-sm">{m.id} · {m.mobile}</div>
                       <span className="badge amber">{m.reason}</span>
                     </div>
-                    <Link className="btn small" to={`/staff/patients/${m.id}`}>Open</Link>
+                    <Link className="btn small" to={`/staff/patients/${m.id}`} aria-label={`Open ${m.name}`}>Open</Link>
                   </li>
                 ))}
               </ul>

@@ -142,7 +142,7 @@ export default function DoctorHome() {
             <div className="faint">Opening voice prescription in {countdown.n}…</div>
           </div>
           <button className="primary" onClick={() => go(countdown.patient)}><Icon name="mic" size={18} /> Start now</button>
-          <button className="ghost" onClick={cancelCountdown}>Cancel</button>
+          <button onClick={cancelCountdown}>Cancel</button>
         </div>
       )}
       {note && <div className="alert warn"><Icon name="alert" size={18} className="alert-icon" /><div>{note}</div></div>}
@@ -176,9 +176,12 @@ export default function DoctorHome() {
           {queue.loading ? <Loading /> : queue.data.queue.length === 0 ? <Empty icon="checkCircle">You’re all caught up.</Empty> : (
             <ul className="list">
               {queue.data.queue.map((r) => (
-                <li key={r.id} className="clickable-li" onClick={() => nav(r.status === 'clarification_requested' ? `/doctor/prescribe/${r.patient_id}?rx=${r.id}` : `/doctor/prescriptions/${r.id}`)}>
-                  <div className="row between"><b>{r.patient_name}</b><StatusBadge status={r.status} /></div>
-                  <div className="faint" style={{ fontSize: '0.85rem' }}>#{r.id} · {r.item_count} medicine(s) · {fmtDateTime(r.updated_at)}</div>
+                <li key={r.id}>
+                  <div className="row between">
+                    <Link className="row-link" to={r.status === 'clarification_requested' ? `/doctor/prescribe/${r.patient_id}?rx=${r.id}` : `/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link>
+                    <StatusBadge status={r.status} />
+                  </div>
+                  <div className="faint text-sm">#{r.id} · {r.item_count} {r.item_count === 1 ? 'medicine' : 'medicines'} · {fmtDateTime(r.updated_at)}</div>
                   {r.status === 'clarification_requested' && r.pharmacy_note && <div className="pharm-q"><Icon name="package" size={15} /> {r.pharmacy_note}</div>}
                 </li>
               ))}
@@ -191,8 +194,8 @@ export default function DoctorHome() {
           <ul className="list">
             {queue.data && queue.data.recent.map((r) => (
               <li key={r.id}>
-                <div className="row between"><Link to={`/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link><StatusBadge status={r.status} /></div>
-                <div className="faint" style={{ fontSize: '0.85rem' }}>{r.diagnosis || '—'} · {fmtDateTime(r.updated_at)}</div>
+                <div className="row between"><Link className="row-link" to={`/doctor/prescriptions/${r.id}`}>{r.patient_name}</Link><StatusBadge status={r.status} /></div>
+                <div className="faint text-sm">{r.diagnosis || '—'} · {fmtDateTime(r.updated_at)}</div>
               </li>
             ))}
           </ul>

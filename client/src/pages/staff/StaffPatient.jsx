@@ -113,8 +113,8 @@ export default function StaffPatient() {
                 {data.flags.map((f) => (
                   <li key={f.id}>
                     <div className="row"><FlagBadge type={f.type} /><span className="badge grey">{f.status.replace('_', ' ')}</span></div>
-                    <div style={{ fontSize: '0.92rem', marginTop: '0.25rem' }}>{f.details}</div>
-                    <div className="faint" style={{ fontSize: '0.8rem' }}>{fmtDateTime(f.created_at)}</div>
+                    <div style={{ marginTop: 'var(--space-1)' }}>{f.details}</div>
+                    <div className="faint text-xs">{fmtDateTime(f.created_at)}</div>
                   </li>
                 ))}
               </ul>
@@ -125,7 +125,7 @@ export default function StaffPatient() {
             <h3>Registration history</h3>
             <ul className="list">
               {data.history.map((h) => (
-                <li key={h.id} style={{ fontSize: '0.9rem' }}>
+                <li key={h.id} className="text-sm">
                   <b>{h.action === 'registered' ? 'Registered' : h.action === 'pin_reset' ? 'App PIN reset' : 'Details updated'}</b> · {fmtDateTime(h.changed_at)}
                   <div className="faint">by {h.changed_by_name || 'system'}</div>
                   {h.changes && h.action === 'updated' && (

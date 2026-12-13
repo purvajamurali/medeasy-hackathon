@@ -22,18 +22,18 @@ export function RxTable({ rx, showPharmacy = true }) {
               <td>
                 <div className="row" style={{ flexWrap: 'nowrap', gap: '0.5rem' }}>
                   <PillGlyph name={it.medicine_name} unit={it.dose_unit} size={28} />
-                  <div><b>{it.medicine_name}</b> {it.strength}{it.instructions && <div className="faint" style={{ fontSize: '0.85rem' }}>{it.instructions}</div>}</div>
+                  <div><b>{it.medicine_name}</b> {it.strength}{it.instructions && <div className="faint text-sm">{it.instructions}</div>}</div>
                 </div>
               </td>
               <td>{doseLabel(it)}</td>
-              <td><DoseClock item={{ ...it, timing: null }} size="sm" /><div className="faint" style={{ fontSize: '0.78rem' }}>{frequencyLabel(it)}</div></td>
+              <td><DoseClock item={{ ...it, timing: null }} size="sm" /><div className="faint text-xs">{frequencyLabel(it)}</div></td>
               <td>{it.timing ? TIMING_LABEL[it.timing] : '—'}</td>
               <td>{it.duration_days}</td>
               <td>{it.dispensed_qty ?? it.quantity ?? '—'}</td>
               {showPharmacy && (
                 <td>
                   <span className={`badge ${PH[it.pharmacy_status][0]}`}>{PH[it.pharmacy_status][1]}</span>
-                  {it.pharmacy_note && <div style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>{it.pharmacy_note}</div>}
+                  {it.pharmacy_note && <div className="text-sm">{it.pharmacy_note}</div>}
                 </td>
               )}
             </tr>

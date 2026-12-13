@@ -9,7 +9,7 @@ import RxItemEditor, { itemBlocking } from './RxItemEditor';
 import Icon from '../../components/Icon';
 import MicButton from '../../components/MicButton';
 
-const PROMPT = 'Select a patient and start dictating the prescription.';
+const PROMPT = 'Dictate the prescription, or type it below.';
 const SAMPLES = [
   ['Tamil–English', 'Tablet Metformin 500 mg, oru maathirai, kaalai iravu saapattukku appuram, 30 naal. Next, Amlodipine 5 mg once daily morning for 30 days.'],
   ['Hindi–English', 'Tab Telma 40 mg ek goli subah khane se pehle 30 din, aur Pantoprazole 40 mg ek goli khali pet roz subah 14 din'],
@@ -217,14 +217,14 @@ export default function Prescribe() {
           <Link to={`/doctor/patients/${patient.id}`} className="back-link"><Icon name="back" size={16} /> {patient.name}</Link>
           <h1>{rx ? `Prescription #${rx.id}` : 'New prescription'}</h1>
           <p className="muted">
-            {patient.name} · {patient.age}y · {patient.gender} · <span className="mono">{patient.id}</span> · Allergies: <b style={{ color: patient.allergies ? 'var(--red)' : undefined }}>{patient.allergies || 'none recorded'}</b>
+            {patient.name} · {patient.age}y · {patient.gender} · <span className="mono">{patient.id}</span> · Allergies: <b className={patient.allergies ? 'text-danger' : undefined}>{patient.allergies || 'none recorded'}</b>
           </p>
         </div>
         {rx && <span className="badge amber">{rx.status === 'clarification_requested' ? 'Pharmacy query' : 'Pending approval'}</span>}
       </div>
 
       {rx && rx.status === 'clarification_requested' && rx.pharmacy_note && (
-        <Alert kind="error"><b>Pharmacy query:</b> {rx.pharmacy_note}. Revise the prescription and approve again — the pharmacist cannot change medicines or doses.</Alert>
+        <Alert kind="warn"><b>Pharmacy query:</b> {rx.pharmacy_note}. Revise the prescription and approve again — the pharmacist cannot change medicines or doses.</Alert>
       )}
 
       {editable && (
@@ -258,7 +258,7 @@ export default function Prescribe() {
           </div>
           <div className="row between">
             <div className="row">
-              <span className="faint" style={{ fontSize: '0.85rem' }}><Icon name="sparkles" size={15} /> Try a sample:</span>
+              <span className="faint text-sm"><Icon name="sparkles" size={15} /> Try a sample:</span>
               {SAMPLES.map(([l, t]) => (
                 <button key={l} className="small" onClick={() => { setTranscript(t); setConfidence(null); }}>{l}</button>
               ))}
@@ -298,7 +298,7 @@ export default function Prescribe() {
               <div className="alert info row between" style={{ marginTop: '0.4rem' }}>
                 <span>{sr.listening ? <><Icon name="mic" size={16} /> Say “Confirm” or “Edit”…</> : readBack(it)}</span>
                 <span className="row">
-                  <button className="small success" onClick={() => applyReadBack(i, 'confirm')}>Confirm</button>
+                  <button className="small primary" onClick={() => applyReadBack(i, 'confirm')}>Confirm</button>
                   <button className="small" onClick={() => applyReadBack(i, 'edit')}>Edit</button>
                 </span>
               </div>

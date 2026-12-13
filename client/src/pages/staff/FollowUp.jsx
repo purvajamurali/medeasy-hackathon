@@ -36,12 +36,14 @@ export default function FollowUp() {
   const count = (t) => (data ? (data.stats.find((s) => s.type === t) || { c: 0 }).c : 0);
   const calls = (pred) => (data ? data.calls.filter(pred).reduce((a, r) => a + r.c, 0) : 0);
 
+  const helpCount = count('help_request') + count('medication_problem');
+  const silentCount = count('unanswered_calls');
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Patients who need attention</h1>
-          <p className="muted">Missed reminder calls, help requests and reported medicine problems.</p>
+          <p className="muted">Reminder calls that went unanswered, help requests and reported medicine problems.</p>
         </div>
         {meta.demoMode && (
           <button className="small" onClick={tick} title="Runs the call scheduler immediately (it also runs automatically)">
@@ -50,10 +52,11 @@ export default function FollowUp() {
         )}
       </div>
 
-      <div className="grid three" style={{ marginBottom: '1rem' }}>
-        <div className="card stat"><Icon name="help" className="stat-icon red" /><b style={{ color: 'var(--red)' }}>{count('help_request') + count('medication_problem')}</b><span>Help requests & medicine problems</span></div>
-        <div className="card stat"><Icon name="phoneOff" className="stat-icon amber" /><b style={{ color: 'var(--amber)' }}>{count('unanswered_calls')}</b><span>Patients with repeated missed calls</span></div>
-        <div className="card stat"><Icon name="checkCircle" className="stat-icon green" /><b style={{ color: 'var(--green)' }}>{calls((r) => r.response === 'taken')}<small className="faint" style={{ fontSize: '1rem' }}> / {calls(() => true)}</small></b><span>Reminder calls today answered "taken"</span></div>
+      {/* One strip of counts; a count wears a state colour only when it is above zero. */}
+      <div className="hero-stats" style={{ marginBottom: 'var(--space-4)' }}>
+        <div><b className={helpCount ? 'text-danger' : undefined}>{helpCount}</b><span>Help requests and medicine problems</span></div>
+        <div><b className={silentCount ? 'text-warning' : undefined}>{silentCount}</b><span>Patients not answering reminder calls</span></div>
+        <div><b>{calls((r) => r.response === 'taken')}<small className="faint text-sm"> of {calls(() => true)}</small></b><span>Reminder calls today answered “taken”</span></div>
       </div>
 
       <div className="card">
@@ -82,13 +85,13 @@ export default function FollowUp() {
                       <div className="row">
                         <FlagBadge type={f.type} />
                         {f.status === 'in_progress' && <span className="badge blue">In progress</span>}
-                        <Link to={`/staff/patients/${f.patient_id}`}>
+                        <Link className="row-link" to={`/staff/patients/${f.patient_id}`}>
                           <b>{f.patient_name}</b>
                         </Link>
                         <span className="faint mono">{f.patient_id}</span>
                       </div>
                       <div>{f.details}</div>
-                      <div className="faint" style={{ fontSize: '0.85rem' }}>
+                      <div className="faint text-sm">
                         Raised {fmtDateTime(f.created_at)} · Age {f.age} · Speaks {LANG[f.preferred_language] || f.preferred_language}
                         {f.handled_by_name ? ` · Handled by ${f.handled_by_name}` : ''}
                       </div>

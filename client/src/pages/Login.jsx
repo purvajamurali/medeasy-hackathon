@@ -108,7 +108,7 @@ export default function Login() {
 
       <section className="landing-hero">
         <h1>
-          Prescriptions patients <em>understand</em>.<br />Reminders in <em>their</em> language.
+          Prescriptions patients understand. Reminders in their own language.
         </h1>
         <p>For government hospitals and primary health centres — voice dictation for doctors, colour-coded medicines from the pharmacy, and reminder calls in Tamil, Hindi or English.</p>
       </section>
@@ -132,7 +132,7 @@ export default function Login() {
         ) : (
           <div className={`signin role-${R.id}`}>
             <aside className="signin-side">
-              <button className="ghost small back-btn" onClick={() => setRole(null)}><Icon name="back" size={16} /> Change role</button>
+              <button className="small back-btn" onClick={() => setRole(null)}><Icon name="back" size={16} /> Change role</button>
               <span className="rc-icon big"><Icon name={R.icon} size={40} stroke={1.8} /></span>
               <h2>{R.title}</h2>
               <p>{R.text}</p>
