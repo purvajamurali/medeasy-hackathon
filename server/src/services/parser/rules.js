@@ -83,6 +83,21 @@ function findMentions(text) {
       m.segStart = m.start - fm[0].length;
     } else m.segStart = m.start;
   }
+  // Strength / dose said BEFORE the name: "50 mg atenolol ...", "two tablets of 500 mg paracetamol".
+  // Pull that prefix into this medicine's segment (and out of the previous one).
+  const PRE = /((?:\d+(?:\.\d+)?\s*(?:UNIT_TABLET|UNIT_CAPSULE)\s*(?:of\s+)?)?(?:\d+(?:\.\d+)?\s*(?:UNIT_MG|UNIT_MCG|UNIT_G|UNIT_IU)(?:\s*(?:\/|per|in)\s*\d+(?:\.\d+)?\s*UNIT_ML)?\s*(?:of\s+)?)(?:(?:UNIT_TABLET|UNIT_CAPSULE|FORM_SYRUP|FORM_INJECTION|FORM_INHALER)\s*(?:of\s+)?)?)$/;
+  mentions.forEach((m, i) => {
+    const floor = i > 0 ? mentions[i - 1].end : 0;
+    const before = text.slice(floor, m.start);
+    const pm = before.match(PRE);
+    if (pm) {
+      // keep the previous medicine's own strength: only steal when that one has a number of its own after its name
+      const prevTail = text.slice(floor, m.start - pm[0].length);
+      if (i > 0 && !/\d/.test(prevTail) && !/UNIT_/.test(prevTail)) return;
+      m.prefix = pm[1];
+      m.segStart = Math.min(m.segStart, m.start - pm[0].length);
+    }
+  });
   return mentions;
 }
 
@@ -91,6 +106,12 @@ function slotsToFrequency(slots) {
   const set = new Set(slots);
   if (set.has('evening')) return SLOT_ORDER.map((s) => (set.has(s) ? '1' : '0')).join('-');
   return ['morning', 'afternoon', 'night'].map((s) => (set.has(s) ? '1' : '0')).join('-');
+}
+
+function toMg(strength) {
+  const m = String(strength || '').match(/^\s*(\d+(?:\.\d+)?)\s*(mg|g|mcg)\b/i);
+  if (!m) return null;
+  return Number(m[1]) * { mg: 1, g: 1000, mcg: 0.001 }[m[2].toLowerCase()];
 }
 
 function extractFields(seg, med, ctx) {
@@ -166,6 +187,24 @@ function extractFields(seg, med, ctx) {
     if (!item.dose_unit) flags.push(flag('dose_unit', 'error', 'missing', 'Dose unit not dictated.'));
   }
   if (item.dose_qty !== null && !item.dose_unit && med) item.dose_unit = FORM_DEFAULT_UNIT[med.form] || null;
+
+  // "Paracetamol 1000 mg" when only 500 mg / 650 mg tablets are stocked: that is the dose in mg,
+  // so read it as 2 x 500 mg (only when no tablet count was dictated and the split is exact).
+  const solid = med && (med.form === 'tablet' || med.form === 'capsule');
+  if (solid && item.strength && item.dose_qty === null && !/\//.test(item.strength) && med.strengths.length && !med.strengths.includes(item.strength)) {
+    const mg = toMg(item.strength);
+    const fits = med.strengths
+      .map((st) => ({ st, mg: toMg(st) }))
+      .filter((x) => x.mg && mg && mg > x.mg && Number.isInteger(mg / x.mg) && mg / x.mg <= 4)
+      .sort((a, b) => b.mg - a.mg)[0];
+    if (fits) {
+      const n = mg / fits.mg;
+      flags.push(flag('dose_qty', 'warning', 'dose_from_total', `${item.strength} read as the total dose: ${n} × ${fits.st} ${med.form}s each time. Confirm.`));
+      item.strength = fits.st;
+      item.dose_qty = n;
+      item.dose_unit = FORM_DEFAULT_UNIT[med.form] || med.form;
+    }
+  }
 
   // --- slots / frequency -----------------------------------------------------
   const slotWords = [...s.matchAll(/SLOT_(MORNING|AFTERNOON|EVENING|NIGHT)/g)].map((x) => x[1].toLowerCase());
@@ -293,7 +332,8 @@ function parse(transcript, opts = {}) {
     const end = i + 1 < mentions.length ? mentions[i + 1].segStart : text.length;
     const after = text.slice(mention.end, end);
     const med = mention.id ? formulary.byId(mention.id) : null;
-    const { item, flags } = extractFields(after, med, ctx);
+    // A strength said before the name goes after it, so the usual "name <strength> <dose>" reading applies.
+    const { item, flags } = extractFields(mention.prefix ? `${mention.prefix.replace(/\bof\b/g, ' ')} ${after}` : after, med, ctx);
     const segmentText = readable(text.slice(mention.segStart, end));
 
     if (!med) {

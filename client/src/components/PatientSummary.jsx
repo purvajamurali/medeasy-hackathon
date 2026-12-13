@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import Icon from './Icon';
 import { Alert, useLoad } from './ui';
@@ -8,7 +10,45 @@ import { speak } from '../voice/speech';
  * diagnoses, current medicines, allergies and adherence. Always shows the
  * rule-built summary; adds an AI narrative when the server has AI assist on.
  */
-export default function PatientSummary({ patientId, refreshKey }) {
+const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+const daysAgo = (iso) => {
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? `${d} days ago` : `${Math.round(d / 30)} months ago`;
+};
+
+/** Earlier consultations: reason, doctor, diagnosis, medicines. */
+function Timeline({ entries, linkRx }) {
+  const [all, setAll] = useState(false);
+  if (!entries || !entries.length) return <p className="faint" style={{ margin: 0 }}>No earlier consultations on record — this is the first visit.</p>;
+  const shown = all ? entries : entries.slice(0, 3);
+  return (
+    <>
+      <ol className="consult-timeline">
+        {shown.map((e, i) => (
+          <li key={`${e.rxId || 'v'}-${i}`}>
+            <div className="row between" style={{ gap: '0.4rem' }}>
+              <b>{fmtDay(e.date)} <span className="faint" style={{ fontWeight: 500 }}>· {daysAgo(e.date)}</span></b>
+              {e.doctor && <span className="faint text-sm">{e.doctor}</span>}
+            </div>
+            {e.reason && <div><span className="faint">Came for:</span> {e.reason}</div>}
+            {e.diagnosis && <div><span className="faint">Diagnosis:</span> <b>{e.diagnosis}</b></div>}
+            {e.medicines.length > 0 && (
+              <div className="text-sm">
+                <span className="faint">Given:</span> {e.medicines.join('; ')}
+                {e.rxId && linkRx && <> · <Link to={`/doctor/prescriptions/${e.rxId}`}>#{e.rxId}</Link></>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+      {entries.length > 3 && (
+        <button type="button" className="small ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${entries.length} consultations`}</button>
+      )}
+    </>
+  );
+}
+
+export default function PatientSummary({ patientId, refreshKey, linkRx = true }) {
   const { data, error, loading, reload } = useLoad(() => api.get(`/patients/${patientId}/summary`), [patientId, refreshKey]);
   if (loading && !data) return <div className="card"><p className="faint">Preparing patient summary…</p></div>;
   if (error) return <div className="card"><Alert kind="warn">Summary unavailable: {error.message}</Alert></div>;
@@ -43,6 +83,8 @@ export default function PatientSummary({ patientId, refreshKey }) {
           <ul className="tips">{data.rules.map((l, i) => <li key={i}>{l}</li>)}</ul>
         </details>
       )}
+      <h3 style={{ margin: 'var(--space-3) 0 var(--space-2)' }}>Previous consultations</h3>
+      <Timeline entries={(data.timeline || []).filter((e) => !(e.rxId == null && data.todayVisit && e.date === data.todayVisit.created_at))} linkRx={linkRx} />
       {ai.status && ai.status !== 'ok' && <p className="faint text-xs" style={{ marginBottom: 0 }}>{ai.message}</p>}
     </div>
   );

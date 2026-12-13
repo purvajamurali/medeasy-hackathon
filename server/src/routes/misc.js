@@ -22,11 +22,12 @@ router.get('/meta', (req, res) => {
     languages,
     slotTimes: config.slotTimes,
     demoMode: config.demoMode,
-    extractionEngine: config.extraction.engine === 'claude' && config.extraction.anthropicApiKey ? 'claude' : 'rules',
+    extractionEngine: config.extraction.useClaude ? 'claude' : 'rules',
     // The AI engine is optional: without a key the app runs fully on its offline rules.
     // AI safety review + history summary for doctors (needs a real ANTHROPIC_API_KEY).
     aiAssist: !!config.ai.available,
-    aiKey: config.extraction.engine === 'claude' && !config.extraction.anthropicApiKey ? 'not_set' : config.extraction.anthropicApiKey ? 'set' : 'not_needed',
+    aiKey: config.extraction.anthropicApiKey ? 'set' : 'not_set',
+    aiAssistDisabled: !config.ai.enabled,
   });
 });
 

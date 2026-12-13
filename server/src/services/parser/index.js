@@ -8,9 +8,9 @@ const { validateItem, mergeFlags } = require('./validate');
  * Always returns items with flags (parse + validation) — never throws on bad speech.
  */
 async function extractPrescription(transcript, { patient, speechConfidence, engine } = {}) {
-  const chosen = engine || config.extraction.engine;
   let result;
-  if (chosen === 'claude' && config.extraction.anthropicApiKey) {
+  const useClaude = engine ? engine === 'claude' && !!config.extraction.anthropicApiKey : config.extraction.useClaude;
+  if (useClaude) {
     try {
       result = await parseWithClaude(transcript);
     } catch (err) {
