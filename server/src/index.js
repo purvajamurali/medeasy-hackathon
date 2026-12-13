@@ -12,6 +12,9 @@ if (config.seedOnStart) {
   else if (require('./db/demo-history').addDemoHistory(require('./db').getDb()).added) console.log('[medeasy] Added past consultations for the demo patients.');
 }
 
+console.log(config.envFiles.length ? `[medeasy] Settings read from ${config.envFiles.join(', ')}` : '[medeasy] No .env file found (copy .env.example to .env in the project folder).');
+const rawKey = (process.env.ANTHROPIC_API_KEY || '').trim();
+if (rawKey && !config.extraction.anthropicApiKey && !/your-anthropic-api-key/.test(rawKey)) console.warn(`[medeasy] ANTHROPIC_API_KEY is set but does not start with "sk-" (starts with "${rawKey.slice(0, 3)}…"). Check you pasted the whole key.`);
 console.log(config.ai.available
   ? `[medeasy] AI on: Claude (${config.extraction.anthropicModel}) for dictation, safety second opinion and patient summaries.`
   : `[medeasy] AI ${config.ai.enabled ? 'needs a key' : 'turned off'}: ${config.ai.enabled ? 'set ANTHROPIC_API_KEY=sk-... in .env and restart' : 'AI_ASSIST=false in .env'}. Rule-based guardrails are still on.`);
