@@ -33,3 +33,34 @@ test('gender, yes/no, language and names', () => {
   assert.equal(parseName('my name is lakshmi devi'), 'Lakshmi Devi');
   assert.equal(parseName('मेरा नाम सीता है'), 'सीता');
 });
+
+// --- what speech engines actually return for mobile numbers, consent and language ---
+import { sentences } from '../src/voice/speech.js';
+import { parseLanguage as lang2, parseMobile as mob, parseYesNo as yn } from '../src/voice/parse.js';
+
+test('mobile numbers as speech engines write them', () => {
+  for (const s of ['98765-43210', '+91 98765 43210', '+919876543210', '9876 543 210.', 'my number is for 9876543210', '९८७६५४३२१०', 'ninety eight seventy six five four three two ten', '98765 43210 that is my number']) {
+    assert.equal(mob(s), '9876543210', s);
+  }
+  assert.equal(mob('double nine four four five five six six seven seven'), '9944556677');
+  assert.equal(mob('98765 4321'), null, '9 digits is not a number');
+});
+
+test('consent answers in three languages', () => {
+  for (const s of ['I agree', 'I accept', 'yes please', 'हाँ, मैं सहमत हूँ', 'सहमत हूँ', 'ஆமாம் சம்மதம்', 'சம்மதிக்கிறேன்', 'ஒப்புக்கொள்கிறேன்', 'no problem', 'कोई दिक्कत नहीं']) assert.equal(yn(s), 'yes', s);
+  for (const s of ['no', 'I do not agree', 'नहीं', 'இல்லை', 'வேண்டாம்']) assert.equal(yn(s), 'no', s);
+});
+
+test('preferred language named in any of the three languages', () => {
+  assert.equal(lang2('Tamil'), 'ta');
+  assert.equal(lang2('तमिल'), 'ta');
+  assert.equal(lang2('இந்தி'), 'hi');
+  assert.equal(lang2('अंग्रेजी में'), 'en');
+});
+
+test('long text is spoken in sentences (Chrome cuts off long utterances)', () => {
+  const parts = sentences('Your name will be stored securely. MedEasy will call you. Only staff can see it. Do you agree?');
+  assert.ok(parts.length >= 3);
+  assert.ok(parts.every((p) => p.length < 120));
+  assert.equal(sentences('आपका नाम और फ़ोन नंबर अस्पताल में सुरक्षित रखा जाएगा। केवल अधिकृत कर्मचारी ही रिकॉर्ड देख सकते हैं।').length, 2);
+});

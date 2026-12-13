@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { Alert } from './ui';
 import { listenOnce, recognitionSupported, SPEECH_LANG, speak, stopListening, stopSpeaking } from '../voice/speech';
-import { parseAge, parseGender, parseMobile, parseName, parseYesNo } from '../voice/parse';
+import { parseAge, parseGender, parseLanguage, parseMobile, parseName, parseYesNo } from '../voice/parse';
 
 /** What the app says, per language. */
 const SAY = {
@@ -14,7 +14,11 @@ const SAY = {
     mobile: 'Please say your ten digit mobile number, one digit at a time.',
     mobileCheck: (d) => `I heard ${d}. Is that correct?`,
     address: 'Please tell me your address: street, village and district.',
+    language: 'Which language do you want for reminder calls and medicine instructions: Tamil, Hindi or English?',
+    languageOk: { ta: 'Tamil, thank you.', hi: 'Hindi, thank you.', en: 'English, thank you.' },
     reason: 'Why have you come to the hospital today?',
+    consentAsk: 'Do you agree? Please say yes or no.',
+    consentRetry: 'Please say yes if you agree, or no if you do not agree.',
     retry: 'Sorry, I did not catch that. Please say it again.',
     yes: 'Thank you. The staff will now check the details and complete your registration.',
     no: 'No problem. The staff will talk to you.',
@@ -27,7 +31,11 @@ const SAY = {
     mobile: 'अपना दस अंकों का मोबाइल नंबर, एक-एक अंक करके बोलिए।',
     mobileCheck: (d) => `मैंने सुना ${d}। क्या यह सही है?`,
     address: 'अपना पता बताइए: गली, गाँव और ज़िला।',
+    language: 'दवा की याद दिलाने वाली कॉल और निर्देश किस भाषा में चाहिए: तमिल, हिंदी या अंग्रेज़ी?',
+    languageOk: { ta: 'तमिल, धन्यवाद।', hi: 'हिंदी, धन्यवाद।', en: 'अंग्रेज़ी, धन्यवाद।' },
     reason: 'आज आप अस्पताल क्यों आए हैं?',
+    consentAsk: 'क्या आप सहमत हैं? कृपया हाँ या नहीं बोलिए।',
+    consentRetry: 'अगर आप सहमत हैं तो हाँ बोलिए, नहीं तो नहीं बोलिए।',
     retry: 'माफ़ कीजिए, मैं समझ नहीं पाया। कृपया फिर से बोलिए।',
     yes: 'धन्यवाद। कर्मचारी अब जानकारी जाँचकर आपका पंजीकरण पूरा करेंगे।',
     no: 'कोई बात नहीं। कर्मचारी आपसे बात करेंगे।',
@@ -40,7 +48,11 @@ const SAY = {
     mobile: 'உங்கள் பத்து இலக்க கைபேசி எண்ணை, ஒவ்வொரு இலக்கமாகச் சொல்லுங்கள்.',
     mobileCheck: (d) => `நான் கேட்டது ${d}. இது சரியா?`,
     address: 'உங்கள் முகவரியைச் சொல்லுங்கள்: தெரு, ஊர், மாவட்டம்.',
+    language: 'மருந்து நினைவூட்டல் அழைப்புகளும் வழிமுறைகளும் எந்த மொழியில் வேண்டும்: தமிழ், இந்தி அல்லது ஆங்கிலம்?',
+    languageOk: { ta: 'தமிழ், நன்றி.', hi: 'இந்தி, நன்றி.', en: 'ஆங்கிலம், நன்றி.' },
     reason: 'இன்று எதற்காக மருத்துவமனைக்கு வந்தீர்கள்?',
+    consentAsk: 'நீங்கள் சம்மதிக்கிறீர்களா? ஆமாம் அல்லது இல்லை என்று சொல்லுங்கள்.',
+    consentRetry: 'சம்மதம் என்றால் ஆமாம் என்று சொல்லுங்கள், இல்லையென்றால் இல்லை என்று சொல்லுங்கள்.',
     retry: 'மன்னிக்கவும், புரியவில்லை. மீண்டும் சொல்லுங்கள்.',
     yes: 'நன்றி. ஊழியர் இப்போது விவரங்களைச் சரிபார்த்து உங்கள் பதிவை முடிப்பார்.',
     no: 'பரவாயில்லை. ஊழியர் உங்களிடம் பேசுவார்.',
@@ -57,8 +69,9 @@ const STEPS = [
   // People pause between digit groups, so allow longer gaps — but stop as soon as 10 valid digits are heard.
   { key: 'mobile', label: 'Mobile', parse: parseMobile, timeoutMs: 15000, silenceMs: 3000, continuous: true, complete: (t) => parseMobile(t) !== null },
   { key: 'address', label: 'Address', parse: (t) => (t && t.trim().length >= 5 ? t.trim().slice(0, 300) : null), timeoutMs: 15000, silenceMs: 2200, continuous: true },
+  { key: 'language', label: 'Language', parse: parseLanguage, timeoutMs: 8000, silenceMs: 1200, complete: (t) => parseLanguage(t) !== null },
   { key: 'visitReason', label: 'Reason for visit', parse: (t) => (t && t.trim().length >= 3 ? t.trim().slice(0, 500) : null), timeoutMs: 12000, silenceMs: 2200, continuous: true, optional: true },
-  { key: 'consent', label: 'Consent', parse: parseYesNo, timeoutMs: 8000, silenceMs: 1200, complete: (t) => parseYesNo(t) !== null },
+  { key: 'consent', label: 'Consent', parse: parseYesNo, timeoutMs: 10000, silenceMs: 1500, complete: (t) => parseYesNo(t) !== null },
 ];
 const LANG_BUTTONS = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], ['en', 'English']];
 
@@ -98,8 +111,11 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
     cancelled.current = false;
     setRunning(true);
     setLog({});
-    const t = SAY[lang];
-    const tag = SPEECH_LANG[lang];
+    // Questions start in the language chosen on the button; after the patient names
+    // their preferred language, the rest (reason, consent) switches to it.
+    let cur = lang;
+    let t = SAY[cur];
+    let tag = SPEECH_LANG[cur];
     const say = (text) => (cancelled.current ? Promise.resolve() : speak(text, { lang: tag, rate: 0.92 }));
     const hear = async (s) => {
       setLive('');
@@ -115,7 +131,13 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
       let value = null;
       let heard = '';
       for (let attempt = 0; attempt < 2 && value === null && !cancelled.current; attempt++) {
-        await say(attempt === 0 ? (s.key === 'consent' ? consentText(lang) : t[s.key]) : t.retry);
+        if (s.key === 'consent') {
+          // Read the statement, then ask a short, clear yes/no question.
+          if (attempt === 0) {
+            await say(consentText(cur).replace(/[^.।?]*\?\s*$/, '').trim());
+            await say(t.consentAsk);
+          } else await say(t.consentRetry);
+        } else await say(attempt === 0 ? t[s.key] : t.retry);
         heard = await hear(s);
         value = s.parse(heard);
         if (s.key === 'mobile' && value) {
@@ -130,6 +152,13 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
       if (s.key === 'consent') {
         onConsent(value === 'yes');
         await say(value === 'yes' ? t.yes : t.no);
+      } else if (s.key === 'language') {
+        if (enabledLangs && !enabledLangs.includes(value)) continue;
+        onLanguage(value);
+        cur = value;
+        t = SAY[cur];
+        tag = SPEECH_LANG[cur];
+        await say(t.languageOk[cur]);
       } else onField(s.key, s.key === 'age' ? String(value) : value);
     }
     setStep(null);
