@@ -29,12 +29,6 @@ import Inventory from './pages/pharmacist/Inventory';
 
 import PatientHome from './pages/patient/PatientHome';
 
-function Home() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return <Navigate to={user ? HOME[user.role] : '/login'} replace />;
-}
-
 function Forbidden() {
   const { user } = useAuth();
   return (
@@ -66,7 +60,8 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <ToastProvider>
           <Routes>
-            <Route path="/" element={<Home />} />
+            {/* The home page always shows; a signed-in user gets a "Continue as …" button there. */}
+            <Route path="/" element={<Login />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forbidden" element={<Forbidden />} />
 
