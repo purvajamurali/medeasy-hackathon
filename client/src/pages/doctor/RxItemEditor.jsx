@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { SLOTS, SLOT_LABEL, TIMING_LABEL, UNITS } from '../../format';
+import { interpretDose } from '../../lib/doseInput';
 import Icon, { SLOT_ICON } from '../../components/Icon';
 import { PillGlyph } from '../../components/DoseClock';
 
@@ -103,6 +105,29 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
   const med = formulary.find((m) => m.id === item.medicine_id);
   const touch = (fields, patch) => onChange({ ...item, ...patch, confirmed: [...new Set([...(item.confirmed || []), ...fields])] });
   const confirm = (field) => touch([field], {});
+  const [doseDraft, setDoseDraft] = useState(item.dose_qty == null ? '' : String(item.dose_qty));
+  const [doseNote, setDoseNote] = useState(null);
+  // keep the box in step when the dose changes elsewhere (dictation, read-back)
+  useEffect(() => {
+    setDoseDraft((d) => {
+      if (item.dose_qty == null) return /^\s*[\d.]+\s*$/.test(d) && Number(d) <= 4 ? '' : d; // keep text still being typed
+      return d.trim() !== '' && Number(d) === item.dose_qty ? d : String(item.dose_qty);
+    });
+  }, [item.dose_qty]);
+  const applyDose = (text) => {
+    const r = interpretDose(text, med);
+    if (!r) return;
+    const patch = {};
+    const fields = [];
+    if (r.strength) { patch.strength = r.strength; fields.push('strength'); }
+    if (r.dose_qty !== undefined) { patch.dose_qty = r.dose_qty; fields.push('dose_qty'); }
+    else if (r.strength) patch.dose_qty = item.dose_qty != null && item.dose_qty <= 4 ? item.dose_qty : null;
+    if (r.dose_unit) { patch.dose_unit = r.dose_unit; fields.push('dose_unit'); }
+    else if (patch.dose_qty != null && !item.dose_unit && med) patch.dose_unit = med.form === 'syrup' ? 'ml' : med.form;
+    setDoseDraft(patch.dose_qty == null ? '' : String(patch.dose_qty));
+    setDoseNote(r.note || null);
+    touch(fields, patch);
+  };
   const blocking = itemBlocking(item);
   const hasError = blocking.some((f) => f.level === 'error');
 
@@ -147,12 +172,34 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
           </Fld>
           <Fld item={item} field="dose_qty" label="Dose per time" onConfirm={confirm}>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
-              <input type="number" min="0.5" step="0.5" style={{ width: 72, flex: 'none' }} value={item.dose_qty ?? ''} onChange={(e) => touch(['dose_qty'], { dose_qty: e.target.value === '' ? null : Number(e.target.value) })} />
+              <input
+                inputMode="decimal"
+                style={{ width: 88, flex: 'none' }}
+                value={doseDraft}
+                placeholder="e.g. 1"
+                aria-label="Dose per time"
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setDoseDraft(v);
+                  setDoseNote(null);
+                  if (v.trim() === '') touch(['dose_qty'], { dose_qty: null });
+                  // plain small numbers apply at once; anything else is read when the box loses focus
+                  else if (/^\d+(\.\d+)?$/.test(v.trim()) && Number(v) <= 4) touch(['dose_qty'], { dose_qty: Number(v) });
+                }}
+                onBlur={() => applyDose(doseDraft)}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), applyDose(doseDraft))}
+              />
               <select value={item.dose_unit || ''} onChange={(e) => touch(['dose_unit'], { dose_unit: e.target.value || null })} aria-label="Dose unit">
                 <option value="">unit…</option>
                 {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
+            {doseNote && <div className="faint" style={{ fontSize: '0.85rem', marginTop: 4 }}><Icon name="info" size={14} /> {doseNote}</div>}
+            {item.dose_qty == null && med && (med.form === 'tablet' || med.form === 'capsule') && !readOnly && (
+              <button type="button" className="small" style={{ marginTop: 4 }} onClick={() => { setDoseDraft('1'); touch(['dose_qty', 'dose_unit'], { dose_qty: 1, dose_unit: med.form }); }}>
+                1 {med.form}
+              </button>
+            )}
             {openFlags(item, 'dose_unit').length > 0 && <FlagLines flags={openFlags(item, 'dose_unit')} onConfirm={() => confirm('dose_unit')} />}
           </Fld>
           <Fld item={item} field="duration_days" label="Duration (days)" onConfirm={confirm}>

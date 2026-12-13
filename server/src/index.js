@@ -8,8 +8,13 @@ db.open();
 if (config.seedOnStart) {
   const r = seed();
   if (r.seeded) console.log('[medeasy] Demo data seeded (fictional patients, incl. Lakshmi).');
+  // Databases seeded by an earlier version: add the demo patients' past consultations once.
+  else if (require('./db/demo-history').addDemoHistory(require('./db').getDb()).added) console.log('[medeasy] Added past consultations for the demo patients.');
 }
 
+console.log(config.ai.available
+  ? `[medeasy] AI on: Claude (${config.extraction.anthropicModel}) for dictation, safety second opinion and patient summaries.`
+  : `[medeasy] AI ${config.ai.enabled ? 'needs a key' : 'turned off'}: ${config.ai.enabled ? 'set ANTHROPIC_API_KEY=sk-... in .env and restart' : 'AI_ASSIST=false in .env'}. Rule-based guardrails are still on.`);
 reminders.start();
 reminders.tick().catch((e) => console.error(e));
 

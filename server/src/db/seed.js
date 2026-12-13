@@ -128,6 +128,9 @@ function seed({ reset = false } = {}) {
   });
   tx();
 
+  // Earlier consultations (several doctors) for the doctor's patient history
+  require('./demo-history').addDemoHistory(db.getDb());
+
   // Colour codes for every prescription that reached the pharmacy
   const { assignColors } = require('../services/colors');
   for (const r of db.getDb().prepare("SELECT id FROM prescriptions WHERE status != 'pending_approval' ORDER BY id").all()) assignColors(r.id);

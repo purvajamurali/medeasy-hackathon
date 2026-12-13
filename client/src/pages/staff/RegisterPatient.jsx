@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api';
 import { useAuth } from '../../auth';
@@ -78,6 +78,7 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(null);
   const [visitReason, setVisitReason] = useState('');
+  const submitRef = useRef(null);
   const [channel, setChannel] = useState('typed');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setFromVoice = (k, v) => {
@@ -100,6 +101,10 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
     return () => clearTimeout(t);
   }, [form.name, form.mobile]);
   useEffect(() => () => stopSpeaking(), []);
+  // Clear the "before registering" message once everything it listed is fixed.
+  useEffect(() => {
+    if (!problems.length && error && error.startsWith('Before registering')) setError(null);
+  });
 
   const readConsent = async (code) => {
     stopSpeaking();
@@ -111,6 +116,11 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    // Never fail silently: say exactly what is still needed.
+    if (problems.length) {
+      setError(`Before registering: ${problems.join('; ')}.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -124,8 +134,20 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
     }
   };
 
-  const filled = form.name && form.age && form.gender && form.mobile.length === 10 && form.address && form.preferred_language;
-  const canSubmit = filled && consent && (!matches.length || override);
+  const missing = [
+    !form.name.trim() && 'full name',
+    form.age === '' && 'age',
+    !form.gender && 'gender',
+    form.mobile.length !== 10 && 'a 10-digit mobile number',
+    form.address.trim().length < 5 && 'address',
+    !form.preferred_language && 'preferred language',
+  ].filter(Boolean);
+  const filled = missing.length === 0;
+  const problems = [
+    missing.length && `fill in ${missing.join(', ')}`,
+    !consent && 'tick patient consent',
+    matches.length > 0 && !override && 'review the possible existing record and tick "this is a different person"',
+  ].filter(Boolean);
   const consentLangs = form.preferred_language && CONSENT[form.preferred_language] ? [form.preferred_language, ...Object.keys(CONSENT).filter((c) => c !== form.preferred_language)] : Object.keys(CONSENT);
 
   return (
@@ -140,6 +162,7 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
           onConsent={(yes) => setConsent(yes)}
           consentText={(l) => (CONSENT[l] || CONSENT.en).text}
           enabledLangs={(meta.languages || []).filter((l) => l.enabled).map((l) => l.code)}
+          onDone={() => submitRef.current && submitRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         />
         <DemographicFields form={form} set={set} languages={meta.languages || []} />
         <Field label="Reason for visit today" hint="Optional — goes to the doctor">
@@ -166,12 +189,24 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
           </label>
         </div>
         <div className="row" style={{ marginTop: '1rem' }}>
-          <button className="primary big" disabled={!canSubmit || busy}>
+          <button ref={submitRef} className="primary big" disabled={busy} aria-disabled={problems.length > 0}>
             <Icon name="check" /> {busy ? 'Registering…' : 'Register & generate ID'}
           </button>
           {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
-          {!filled ? <span className="faint">Fill all fields marked *</span> : !consent ? <span className="faint">Consent is required.</span> : null}
+          {problems.length > 0 && <span className="faint">Still needed: {problems.join('; ')}.</span>}
         </div>
+        {matches.length > 0 && (
+          <div className="alert warn" style={{ marginTop: 'var(--space-3)', marginBottom: 0 }}>
+            <Icon name="alert" size={18} className="alert-icon" />
+            <div>
+              <b>Possible existing record:</b> {matches.map((m) => `${m.name} (${m.id}, ${m.reason.toLowerCase()})`).join('; ')}.
+              <label className="check" style={{ marginTop: '0.4rem' }}>
+                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+                I have checked — this is a different person.
+              </label>
+            </div>
+          </div>
+        )}
       </form>
 
       <aside className="stack">

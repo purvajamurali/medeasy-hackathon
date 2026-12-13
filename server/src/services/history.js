@@ -99,6 +99,29 @@ async function aiSummary(f) {
   return { reasonForVisit: reason && !ADVICE.test(reason) ? reason : null, points };
 }
 
+/**
+ * One entry per consultation, newest first: why they came, who saw them, the
+ * diagnosis and what was prescribed. A visit and a prescription on the same
+ * day are one consultation.
+ */
+function timeline(f) {
+  const entries = f.prescriptions.map((r) => ({
+    date: r.created_at,
+    rxId: r.id,
+    status: r.status,
+    doctor: r.doctor_name,
+    diagnosis: r.diagnosis || null,
+    reason: null,
+    medicines: r.items.map((i) => [i.medicine_name, i.strength, i.dose_qty && i.dose_unit ? `${i.dose_qty} ${i.dose_unit}` : null, i.frequency, i.duration_days ? `${i.duration_days} days` : null].filter(Boolean).join(' · ')),
+  }));
+  for (const v of f.visits) {
+    const same = entries.find((e) => !e.reason && Math.abs(Date.parse(e.date) - Date.parse(v.created_at)) < DAY);
+    if (same) same.reason = v.reason;
+    else entries.push({ date: v.created_at, rxId: null, status: null, doctor: v.recorded_by_role === 'doctor' ? v.recorded_by_name : null, diagnosis: null, reason: v.reason, medicines: [] });
+  }
+  return entries.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 20);
+}
+
 async function summary(patientId, { ai = true } = {}) {
   const f = facts(patientId);
   if (!f) return null;
@@ -107,6 +130,7 @@ async function summary(patientId, { ai = true } = {}) {
     visits: f.visits,
     active: f.active,
     rules: ruleSummary(f),
+    timeline: timeline(f),
     ai: { status: 'unavailable', message: 'AI summary is off (no ANTHROPIC_API_KEY). Showing the rule-based summary.' },
   };
   if (ai && llm.available()) {

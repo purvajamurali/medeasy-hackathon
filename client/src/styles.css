@@ -572,3 +572,8 @@ body { background: var(--bg); }
 .ml-line { font-weight: 600; margin-top: 0.2rem; }
 .ml-foot { margin-top: 0.35rem; color: #6b7a74; font-size: 0.75rem; }
 @media print { .color-coded, .med-label, .ml-band, .dose-cell { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Doctor: previous consultations */
+ol.consult-timeline { list-style: none; margin: 0 0 0.4rem; padding: 0 0 0 1rem; border-left: 2px solid var(--line, #dfe3ea); display: grid; gap: 0.7rem; }
+ol.consult-timeline li { position: relative; line-height: 1.45; }
+ol.consult-timeline li::before { content: ''; position: absolute; left: calc(-1rem - 6px); top: 0.4rem; width: 10px; height: 10px; border-radius: 50%; background: var(--brand, #2563eb); box-shadow: 0 0 0 3px var(--surface, #fff); }

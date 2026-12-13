@@ -12,6 +12,7 @@ const { quantityFor, slotsToFrequency, SLOT_ORDER } = require('./rules');
 
 const SYSTEM = `You extract structured prescriptions from Indian doctors' dictation. Speech may mix English, Hindi and Tamil (romanised or native script).
 Return ONLY JSON: {"items":[{"medicine_heard":string,"strength":string|null,"dose_qty":number|null,"dose_unit":"tablet"|"capsule"|"ml"|"puff"|"drop"|"sachet"|null,"slots":["morning"|"afternoon"|"evening"|"night"],"as_needed":boolean,"weekly":boolean,"timing":"after_food"|"before_food"|"with_food"|"empty_stomach"|"bedtime"|null,"duration_days":integer|null,"instructions":string|null,"uncertain_fields":[string]}]}
+Strength vs dose: "strength" is the amount of drug in ONE tablet/capsule/ml with its unit ("50 mg", "500 mg", "250 mg/5 ml"), wherever it is said — before or after the name, or after words like "dose". "dose_qty" is HOW MANY units are taken each time (1 tablet, 2 capsules, 5 ml). "Diclofenac 50 mg twice a day" → strength "50 mg", dose_qty null. A number with mg/mcg/g is never a dose_qty.
 Rules: never invent or assume values; use null when not clearly dictated. Convert "BD" to morning+night, "TDS" to morning+afternoon+night, "1-0-1" to morning+night. List any field you are unsure of in uncertain_fields.`;
 
 const flag = (field, level, code, message) => ({ field, level, code, message, source: 'parse' });

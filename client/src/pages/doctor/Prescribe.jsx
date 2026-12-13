@@ -7,6 +7,7 @@ import { readBack } from '../../format';
 import { openMicrophone, recognitionSupported, speak, stopSpeaking, useMicLevel, useSpeechRecognition } from '../../voice/speech';
 import RxItemEditor, { GUARD_FIELDS, itemBlocking } from './RxItemEditor';
 import Icon from '../../components/Icon';
+import PatientSummary from '../../components/PatientSummary';
 import MicButton from '../../components/MicButton';
 
 const PROMPT = 'Dictate the prescription, or type it below.';
@@ -119,6 +120,19 @@ export default function Prescribe() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
   }, [stream]);
 
+  // AI is on by default: once the draft stops changing for a moment, the second opinion runs by itself.
+  const runAiRef = useRef(null);
+  const aiRunning = useRef(false);
+  aiRunning.current = ai.running;
+  const draftEditable = !rx || ['pending_approval', 'clarification_requested'].includes(rx.status);
+  useEffect(() => {
+    if (!meta.aiAssist || !draftEditable || !items.length || ai.sig === sig || ai.running) return undefined;
+    if (!items.every((it) => it.medicine_name)) return undefined;
+    const t = setTimeout(() => { if (!aiRunning.current && runAiRef.current) runAiRef.current(); }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, meta.aiAssist, draftEditable, items.length]);
+
   if (patientQ.loading || formQ.loading) return <Loading />;
   if (patientQ.error) return <ErrorBox error={patientQ.error} />;
   const patient = patientQ.data.patient;
@@ -219,6 +233,8 @@ export default function Prescribe() {
     }
   };
 
+  runAiRef.current = runAiReview;
+
   const requestApprove = async () => {
     // With AI assist on, every draft gets a second opinion before it can go to the pharmacy.
     if (meta.aiAssist && ai.sig !== sig) {
@@ -312,6 +328,8 @@ export default function Prescribe() {
         {rx && <span className="badge amber">{rx.status === 'clarification_requested' ? 'Pharmacy query' : 'Pending approval'}</span>}
       </div>
 
+      <PatientSummary patientId={patient.id} />
+
       {rx && rx.status === 'clarification_requested' && rx.pharmacy_note && (
         <Alert kind="warn"><b>Pharmacy query:</b> {rx.pharmacy_note}. Revise the prescription and approve again — the pharmacist cannot change medicines or doses.</Alert>
       )}
@@ -355,7 +373,7 @@ export default function Prescribe() {
             <div className="row">
               <span className="engine-chip" title={meta.aiKey === 'not_set' ? 'Set ANTHROPIC_API_KEY to enable the AI engine' : ''}>
                 <Icon name="shield" size={14} />{' '}
-                {meta.extractionEngine === 'claude' ? 'Claude AI + safety rules' : meta.aiKey === 'not_set' ? 'AI key not set — using offline rules' : 'Offline rules engine'}
+                {meta.extractionEngine === 'claude' ? 'Claude AI + safety rules' : 'Offline rules (add an API key for Claude AI)'}
               </span>
               <button className="primary" onClick={() => extract()} disabled={!transcript.trim() || extracting || sr.listening}>
                 <Icon name="sparkles" size={18} /> {extracting ? 'Structuring…' : 'Convert to prescription'}
@@ -389,9 +407,16 @@ export default function Prescribe() {
                 <Icon name="sparkles" size={15} /> {ai.running ? 'Checking…' : ai.sig === sig ? 'Re-run AI safety check' : 'Run AI safety check'}
               </button>
             ) : (
-              <span className="faint text-sm" title="Set ANTHROPIC_API_KEY on the server">AI safety check off (no API key)</span>
+              <span className="badge amber" title="Add ANTHROPIC_API_KEY to .env and restart the server">AI check waiting for an API key</span>
             ))}
           </div>
+        )}
+        {editable && !meta.aiAssist && items.length > 0 && (
+          <Alert kind="info">
+            {meta.aiAssistDisabled
+              ? 'The AI safety check is turned off on the server (AI_ASSIST=false in .env). Rule-based guardrails are still checking doses, allergies and interactions.'
+              : 'To turn on the AI safety check, add your Anthropic API key to the .env file (ANTHROPIC_API_KEY=sk-...) and restart the server. It then runs automatically on every prescription. Meanwhile the rule-based guardrails are checking doses, allergies and interactions.'}
+          </Alert>
         )}
         {ai.message && <Alert kind={ai.status === 'ok' ? 'info' : 'warn'}>{ai.message}{ai.status === 'ok' && ai.sig !== sig ? ' (prescription changed since — it will re-run before approval)' : ''}</Alert>}
         {items.length === 0 && <p className="faint">Dictate or type a prescription above, or add a medicine manually.</p>}

@@ -75,7 +75,7 @@ const FORMS = [
 
 const UNITS = [
   L('UNIT_MCG', ['micrograms', 'microgram', 'mcg', 'µg']),
-  L('UNIT_MG', ['milligrams', 'milligram', 'mg', 'मिलीग्राम', 'मि.ग्रा.', 'மில்லிகிராம்', 'மி.கி']),
+  L('UNIT_MG', ['milli grams', 'milli gram', 'mili grams', 'mili gram', 'miligrams', 'miligram', 'milligrams', 'milligram', 'mgs', 'm.g.', 'mg.', 'mg', 'मिलीग्राम', 'मि.ग्रा.', 'மில்லிகிராம்', 'மி.கி']),
   L('UNIT_ML', ['millilitres', 'millilitre', 'milliliters', 'milliliter', 'ml', 'मिलीलीटर', 'मि.ली.', 'மில்லி', 'மி.லி']),
   L('UNIT_IU', ['international units', 'iu', 'units']),
   L('UNIT_G', ['grams', 'gram', 'gm']),

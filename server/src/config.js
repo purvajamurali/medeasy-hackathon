@@ -36,8 +36,9 @@ const config = {
   },
 
   extraction: {
-    // "rules" (offline, default) or "claude" (uses Anthropic API, validated by the same safety layer)
-    engine: process.env.EXTRACTION_ENGINE || 'rules',
+    // "auto" (default: Claude when ANTHROPIC_API_KEY is set, else offline rules), "claude" or "rules".
+    // Claude's output is always re-checked by the same rules and safety layer.
+    engine: process.env.EXTRACTION_ENGINE || 'auto',
     // Placeholder values from .env.example (e.g. 'your-anthropic-api-key-here') count as "not set".
     anthropicApiKey: /^sk-/.test(process.env.ANTHROPIC_API_KEY || '') ? process.env.ANTHROPIC_API_KEY : '',
     anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
@@ -53,6 +54,7 @@ const config = {
   },
 };
 config.ai.available = config.ai.enabled && !!config.extraction.anthropicApiKey;
+config.extraction.useClaude = ['auto', 'claude'].includes(config.extraction.engine) && !!config.extraction.anthropicApiKey;
 
 if (config.env === 'production' && config.jwtSecret === 'dev-only-change-me') {
   // eslint-disable-next-line no-console
