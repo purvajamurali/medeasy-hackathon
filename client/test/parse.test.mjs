@@ -64,3 +64,18 @@ test('long text is spoken in sentences (Chrome cuts off long utterances)', () =>
   assert.ok(parts.every((p) => p.length < 120));
   assert.equal(sentences('आपका नाम और फ़ोन नंबर अस्पताल में सुरक्षित रखा जाएगा। केवल अधिकृत कर्मचारी ही रिकॉर्ड देख सकते हैं।').length, 2);
 });
+
+// --- Chrome's Tamil / Hindi recognisers spell English words in local script ---
+import { parseGender as gen } from '../src/voice/parse.js';
+
+test('English digits written in Tamil or Devanagari script', () => {
+  assert.equal(mob('நைன் எய்ட் செவன் சிக்ஸ் ஃபைவ் ஃபோர் த்ரீ டூ ஒன் ஜீரோ'), '9876543210');
+  assert.equal(mob('नाइन एट सेवन सिक्स फाइव फोर थ्री टू वन जीरो'), '9876543210');
+  assert.equal(mob('டபுள் நைன் 44 55 66 77'), '9944556677');
+});
+
+test('gender in English, local words and local-script English', () => {
+  for (const s of ['female', 'ஃபீமேல்', 'பெண்', 'பொண்ணு', 'फीमेल', 'महिला', 'lady', 'लेडी']) assert.equal(gen(s), 'female', s);
+  for (const s of ['male', 'மேல்', 'ஆண்', 'मेल', 'पुरुष', 'gents', 'ஆம்பள']) assert.equal(gen(s), 'male', s);
+  for (const s of ['other', 'திருநங்கை', 'transgender']) assert.equal(gen(s), 'other', s);
+});

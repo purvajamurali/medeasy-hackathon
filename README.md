@@ -3,7 +3,7 @@ hackathon
 
 ## Voice flow and safety guardrails
 
-- **Front desk:** "Register by voice" asks each question aloud in Tamil, Hindi or English, listens, and fills the form (name, age, gender, mobile with read-back, address, preferred language, reason for visit, consent). Staff check the fields and press Register. Patient search also takes voice.
+- **Front desk:** "Register by voice" asks each question aloud in Tamil, Hindi or English, listens, and fills the form (name, age, gender, mobile with read-back, address, preferred language, reason for visit). Answers are read with built-in rules first (every guess the recogniser made, including English words it writes in Tamil/Hindi script); if they fail and AI is on, Claude interprets that one answer and must quote the exact words behind every digit, or the answer is rejected. **Consent is never taken by voice:** staff read it aloud and tick it by hand. Staff check the fields and press Register. Patient search also takes voice.
 - **Reason for visit:** recorded by voice (in the patient's language) or typed, at the desk or by the doctor.
 - **Doctor:** a patient summary (why they came today, past visits and diagnoses, current medicines, allergies, adherence) that can be read aloud. Prescriptions are checked live by rule-based guardrails:
   - **Overdose:** single and daily dose above the maximum is a hard stop that cannot be confirmed away.

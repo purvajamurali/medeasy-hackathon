@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
+import { useAuth } from '../auth';
 import Icon from './Icon';
 import { Alert } from './ui';
 import { listenOnce, recognitionSupported, SPEECH_LANG, speak, stopListening, stopSpeaking } from '../voice/speech';
@@ -17,11 +19,8 @@ const SAY = {
     language: 'Which language do you want for reminder calls and medicine instructions: Tamil, Hindi or English?',
     languageOk: { ta: 'Tamil, thank you.', hi: 'Hindi, thank you.', en: 'English, thank you.' },
     reason: 'Why have you come to the hospital today?',
-    consentAsk: 'Do you agree? Please say yes or no.',
-    consentRetry: 'Please say yes if you agree, or no if you do not agree.',
     retry: 'Sorry, I did not catch that. Please say it again.',
-    yes: 'Thank you. The staff will now check the details and complete your registration.',
-    no: 'No problem. The staff will talk to you.',
+    done: 'Thank you. The staff will now read the consent to you, check the details and complete your registration.',
   },
   hi: {
     hello: 'नमस्ते। आपका पंजीकरण करने के लिए मैं कुछ सवाल पूछूँगा। हर सवाल के बाद जवाब दीजिए।',
@@ -34,11 +33,8 @@ const SAY = {
     language: 'दवा की याद दिलाने वाली कॉल और निर्देश किस भाषा में चाहिए: तमिल, हिंदी या अंग्रेज़ी?',
     languageOk: { ta: 'तमिल, धन्यवाद।', hi: 'हिंदी, धन्यवाद।', en: 'अंग्रेज़ी, धन्यवाद।' },
     reason: 'आज आप अस्पताल क्यों आए हैं?',
-    consentAsk: 'क्या आप सहमत हैं? कृपया हाँ या नहीं बोलिए।',
-    consentRetry: 'अगर आप सहमत हैं तो हाँ बोलिए, नहीं तो नहीं बोलिए।',
     retry: 'माफ़ कीजिए, मैं समझ नहीं पाया। कृपया फिर से बोलिए।',
-    yes: 'धन्यवाद। कर्मचारी अब जानकारी जाँचकर आपका पंजीकरण पूरा करेंगे।',
-    no: 'कोई बात नहीं। कर्मचारी आपसे बात करेंगे।',
+    done: 'धन्यवाद। कर्मचारी अब आपको सहमति पढ़कर सुनाएँगे, जानकारी जाँचेंगे और पंजीकरण पूरा करेंगे।',
   },
   ta: {
     hello: 'வணக்கம். உங்களைப் பதிவு செய்ய சில கேள்விகள் கேட்கிறேன். ஒவ்வொரு கேள்விக்கும் பதில் சொல்லுங்கள்.',
@@ -51,11 +47,8 @@ const SAY = {
     language: 'மருந்து நினைவூட்டல் அழைப்புகளும் வழிமுறைகளும் எந்த மொழியில் வேண்டும்: தமிழ், இந்தி அல்லது ஆங்கிலம்?',
     languageOk: { ta: 'தமிழ், நன்றி.', hi: 'இந்தி, நன்றி.', en: 'ஆங்கிலம், நன்றி.' },
     reason: 'இன்று எதற்காக மருத்துவமனைக்கு வந்தீர்கள்?',
-    consentAsk: 'நீங்கள் சம்மதிக்கிறீர்களா? ஆமாம் அல்லது இல்லை என்று சொல்லுங்கள்.',
-    consentRetry: 'சம்மதம் என்றால் ஆமாம் என்று சொல்லுங்கள், இல்லையென்றால் இல்லை என்று சொல்லுங்கள்.',
     retry: 'மன்னிக்கவும், புரியவில்லை. மீண்டும் சொல்லுங்கள்.',
-    yes: 'நன்றி. ஊழியர் இப்போது விவரங்களைச் சரிபார்த்து உங்கள் பதிவை முடிப்பார்.',
-    no: 'பரவாயில்லை. ஊழியர் உங்களிடம் பேசுவார்.',
+    done: 'நன்றி. ஊழியர் இப்போது சம்மதப் படிவத்தை உங்களுக்குப் படித்துக் காட்டி, விவரங்களைச் சரிபார்த்து பதிவை முடிப்பார்.',
   },
 };
 
@@ -64,14 +57,13 @@ const SAY = {
 const STEPS = [
   { key: 'name', label: 'Name', parse: parseName, timeoutMs: 9000, silenceMs: 1500 },
   // No early stop for age: "sixty…" would cut off "…eight". The short pause ends it instead.
-  { key: 'age', label: 'Age', parse: parseAge, timeoutMs: 7000, silenceMs: 1200 },
-  { key: 'gender', label: 'Gender', parse: parseGender, timeoutMs: 7000, silenceMs: 1200, complete: (t) => parseGender(t) !== null },
+  { key: 'age', label: 'Age', parse: parseAge, ai: 'age', timeoutMs: 7000, silenceMs: 1200 },
+  { key: 'gender', label: 'Gender', parse: parseGender, ai: 'gender', timeoutMs: 7000, silenceMs: 1200, complete: (t) => parseGender(t) !== null },
   // People pause between digit groups, so allow longer gaps — but stop as soon as 10 valid digits are heard.
-  { key: 'mobile', label: 'Mobile', parse: parseMobile, timeoutMs: 15000, silenceMs: 3000, continuous: true, complete: (t) => parseMobile(t) !== null },
+  { key: 'mobile', label: 'Mobile', parse: parseMobile, ai: 'mobile', timeoutMs: 15000, silenceMs: 3000, continuous: true, complete: (t) => parseMobile(t) !== null },
   { key: 'address', label: 'Address', parse: (t) => (t && t.trim().length >= 5 ? t.trim().slice(0, 300) : null), timeoutMs: 15000, silenceMs: 2200, continuous: true },
-  { key: 'language', label: 'Language', parse: parseLanguage, timeoutMs: 8000, silenceMs: 1200, complete: (t) => parseLanguage(t) !== null },
+  { key: 'language', label: 'Language', parse: parseLanguage, ai: 'language', timeoutMs: 8000, silenceMs: 1200, complete: (t) => parseLanguage(t) !== null },
   { key: 'visitReason', label: 'Reason for visit', parse: (t) => (t && t.trim().length >= 3 ? t.trim().slice(0, 500) : null), timeoutMs: 12000, silenceMs: 2200, continuous: true, optional: true },
-  { key: 'consent', label: 'Consent', parse: parseYesNo, timeoutMs: 10000, silenceMs: 1500, complete: (t) => parseYesNo(t) !== null },
 ];
 const LANG_BUTTONS = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], ['en', 'English']];
 
@@ -80,7 +72,8 @@ const LANG_BUTTONS = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], [
  * language, listens, and fills the form. Nothing is saved until the staff member
  * checks the form and presses Register.
  */
-export default function VoiceRegistration({ language, onLanguage, onField, onConsent, consentText, enabledLangs, onDone }) {
+export default function VoiceRegistration({ language, onLanguage, onField, enabledLangs, onDone }) {
+  const { meta } = useAuth();
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(null);
   const [live, setLive] = useState('');
@@ -112,7 +105,7 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
     setRunning(true);
     setLog({});
     // Questions start in the language chosen on the button; after the patient names
-    // their preferred language, the rest (reason, consent) switches to it.
+    // their preferred language, the rest (reason for visit) switches to it.
     let cur = lang;
     let t = SAY[cur];
     let tag = SPEECH_LANG[cur];
@@ -121,7 +114,25 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
       setLive('');
       const r = await listenOnce({ lang: tag, timeoutMs: s.timeoutMs || 8000, silenceMs: s.silenceMs, isComplete: s.complete, continuous: !!s.continuous, onInterim: setLive });
       setLive('');
-      return r.text;
+      return r.alternatives && r.alternatives.length ? r.alternatives : [r.text].filter(Boolean);
+    };
+    // Rules first, on every guess the recogniser made; then the AI (if on), which must
+    // ground its answer in the words heard (server-side check).
+    const understand = async (s, guesses) => {
+      for (const g of guesses) {
+        const v = s.parse(g);
+        if (v !== null && v !== undefined) return { value: v, source: 'rules' };
+      }
+      if (!s.ai || !meta.aiAssist || !guesses.length || cancelled.current) return { value: null };
+      setLive('Understanding…');
+      try {
+        const r = await api.post('/voice/interpret', { field: s.ai, heard: guesses, lang: cur });
+        return { value: r.value ?? null, source: 'ai' };
+      } catch {
+        return { value: null };
+      } finally {
+        setLive('');
+      }
     };
 
     await say(t.hello);
@@ -130,29 +141,23 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
       setStep(s.key);
       let value = null;
       let heard = '';
+      let source = null;
       for (let attempt = 0; attempt < 2 && value === null && !cancelled.current; attempt++) {
-        if (s.key === 'consent') {
-          // Read the statement, then ask a short, clear yes/no question.
-          if (attempt === 0) {
-            await say(consentText(cur).replace(/[^.।?]*\?\s*$/, '').trim());
-            await say(t.consentAsk);
-          } else await say(t.consentRetry);
-        } else await say(attempt === 0 ? t[s.key] : t.retry);
-        heard = await hear(s);
-        value = s.parse(heard);
+        await say(attempt === 0 ? t[s.key] : t.retry);
+        const guesses = await hear(s);
+        heard = guesses[0] || '';
+        ({ value, source } = await understand(s, guesses));
         if (s.key === 'mobile' && value) {
           await say(t.mobileCheck(value.split('').join(' ')));
-          const ok = parseYesNo(await hear({ timeoutMs: 6000, silenceMs: 1200, complete: (x) => parseYesNo(x) !== null }));
+          const answers = await hear({ timeoutMs: 6000, silenceMs: 1200, complete: (x) => parseYesNo(x) !== null });
+          const ok = answers.map(parseYesNo).find((x) => x) || null;
           if (ok === 'no') value = null;
         }
       }
       if (cancelled.current) return;
-      setLog((l) => ({ ...l, [s.key]: { heard, ok: value !== null } }));
+      setLog((l) => ({ ...l, [s.key]: { heard, ok: value !== null, ai: source === 'ai' && value !== null } }));
       if (value === null) continue; // staff fills it in
-      if (s.key === 'consent') {
-        onConsent(value === 'yes');
-        await say(value === 'yes' ? t.yes : t.no);
-      } else if (s.key === 'language') {
+      if (s.key === 'language') {
         if (enabledLangs && !enabledLangs.includes(value)) continue;
         onLanguage(value);
         cur = value;
@@ -161,6 +166,8 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
         await say(t.languageOk[cur]);
       } else onField(s.key, s.key === 'age' ? String(value) : value);
     }
+    // Consent is never taken by voice: staff read it out and tick it by hand.
+    if (!cancelled.current) await say(t.done);
     setStep(null);
     setRunning(false);
     if (onDone) onDone();
@@ -194,6 +201,7 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
               <li key={s.key} className={r ? 'done' : step === s.key ? 'now' : ''} title={r && r.heard ? `Heard: ${r.heard}` : undefined}>
                 <span>{r ? <Icon name={r.ok ? 'check' : 'x'} size={14} stroke={3} /> : step === s.key ? <Icon name="mic" size={14} /> : '·'}</span>
                 {s.label}
+                {r && r.ai && <span className="badge grey" title="Understood with AI help" style={{ marginLeft: 4 }}>AI</span>}
               </li>
             );
           })}
