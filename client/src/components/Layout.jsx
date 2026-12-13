@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
@@ -36,6 +36,24 @@ export function Logo({ size = 30 }) {
   );
 }
 
+/**
+ * After a route change, move keyboard and screen-reader focus to the page's main
+ * content (not the first time the app loads), so nobody has to tab through the header again.
+ */
+export function useFocusOnRouteChange() {
+  const ref = useRef(null);
+  const loc = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (ref.current) ref.current.focus({ preventScroll: false });
+  }, [loc.pathname]);
+  return ref;
+}
+
 /** Polls small counters for nav badges (follow-ups, doctor queue, pharmacy queue). */
 export function useCounts() {
   const [counts, setCounts] = useState({});
@@ -63,9 +81,11 @@ export default function Layout() {
     nav('/login', { replace: true });
     await logout();
   };
+  const mainRef = useFocusOnRouteChange();
   const initials = user.fullName.replace(/^Dr\.?\s*/, '').split(' ').map((w) => w[0]).slice(0, 2).join('');
   return (
     <div className={`app-shell role-${user.role}`}>
+      <a className="skip-link" href="#main">Skip to main content</a>
       <header className="topbar">
         <NavLink to={`/${user.role}`} className="brand">
           <Logo />
@@ -75,18 +95,18 @@ export default function Layout() {
           </span>
         </NavLink>
         {items.length > 0 && (
-        <nav className="nav">
+        <nav className="nav" aria-label="Main">
           {items.map(([to, label, icon, badge, end]) => (
             <NavLink key={to} to={to} end={!!end}>
               <Icon name={icon} size={18} />
               <span>{label}</span>
-              {badge && counts[badge] > 0 && <span className="nav-badge">{counts[badge]}</span>}
+              {badge && counts[badge] > 0 && <span className="nav-badge" aria-label={`${counts[badge]} waiting`}>{counts[badge]}</span>}
             </NavLink>
           ))}
         </nav>
         )}
         {user.role === 'doctor' && counts.queue > 0 && (
-          <NavLink to="/doctor" className="queue-pill"><Icon name="bell" size={16} /> {counts.queue} awaiting you</NavLink>
+          <NavLink to="/doctor" className="queue-pill"><Icon name="bell" size={16} /> {counts.queue} {counts.queue === 1 ? 'needs' : 'need'} your review</NavLink>
         )}
         <span className="spacer" />
         <span className="user-chip">
@@ -100,7 +120,7 @@ export default function Layout() {
           <Icon name="logout" size={18} />
         </button>
       </header>
-      <main className="main">
+      <main className="main" id="main" tabIndex={-1} ref={mainRef}>
         <Outlet />
       </main>
     </div>
