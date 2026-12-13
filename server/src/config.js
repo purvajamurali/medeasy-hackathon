@@ -1,5 +1,8 @@
 const path = require('path');
 
+// Read .env before anything looks at process.env (tests set NODE_ENV=test and skip it).
+const envFiles = process.env.NODE_ENV === 'test' ? [] : require('./env').loadEnv();
+
 const bool = (v, d) => (v === undefined ? d : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()));
 const int = (v, d) => (v === undefined || v === '' ? d : parseInt(v, 10));
 
@@ -40,7 +43,7 @@ const config = {
     // Claude's output is always re-checked by the same rules and safety layer.
     engine: process.env.EXTRACTION_ENGINE || 'auto',
     // Placeholder values from .env.example (e.g. 'your-anthropic-api-key-here') count as "not set".
-    anthropicApiKey: /^sk-/.test(process.env.ANTHROPIC_API_KEY || '') ? process.env.ANTHROPIC_API_KEY : '',
+    anthropicApiKey: /^sk-/.test((process.env.ANTHROPIC_API_KEY || '').trim()) ? process.env.ANTHROPIC_API_KEY.trim() : '',
     anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   },
 
@@ -53,6 +56,7 @@ const config = {
     timeoutMs: int(process.env.AI_TIMEOUT_MS, 20000),
   },
 };
+config.envFiles = envFiles;
 config.ai.available = config.ai.enabled && !!config.extraction.anthropicApiKey;
 config.extraction.useClaude = ['auto', 'claude'].includes(config.extraction.engine) && !!config.extraction.anthropicApiKey;
 
