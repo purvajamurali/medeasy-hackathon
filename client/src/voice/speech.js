@@ -38,9 +38,8 @@ function pickVoice(langTag) {
 }
 
 /** Speak text; resolves when finished (or immediately if TTS is unavailable). */
-export function speak(text, { lang = 'en-IN', rate = 1 } = {}) {
+function speakOne(text, { lang, rate }) {
   return new Promise((resolve) => {
-    if (!synthesisSupported || !text) return resolve(false);
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.rate = rate;
@@ -55,13 +54,43 @@ export function speak(text, { lang = 'en-IN', rate = 1 } = {}) {
     };
     u.onend = () => finish(true);
     u.onerror = () => finish(false);
-    // Safety net: some browsers never fire onend.
-    setTimeout(() => finish(true), Math.max(4000, text.length * 120 / rate));
+    // Safety net: some browsers never fire onend. Sentences are short, so this stays short too.
+    setTimeout(() => finish(true), Math.max(2500, (text.length * 110) / rate));
     window.speechSynthesis.speak(u);
   });
 }
 
+/** Split into sentences (English, Hindi danda, Tamil), merging very short pieces. */
+export function sentences(text) {
+  const parts = String(text || '').match(/[^.!?।\n]+[.!?।]*/g) || [];
+  const out = [];
+  for (const p of parts.map((x) => x.trim()).filter(Boolean)) {
+    if (out.length && out[out.length - 1].length < 25) out[out.length - 1] += ` ${p}`;
+    else out.push(p);
+  }
+  return out;
+}
+
+let speakGeneration = 0;
+/**
+ * Speak text, one sentence at a time. Chrome silently cuts off a single
+ * utterance after ~15 s and then never reports that it ended, so long text
+ * (like the consent) must be split. Resolves when everything has been said
+ * or stopSpeaking() was called.
+ */
+export async function speak(text, { lang = 'en-IN', rate = 1 } = {}) {
+  if (!synthesisSupported || !text) return false;
+  const gen = speakGeneration; // only stopSpeaking() interrupts; other calls queue as before
+  let ok = true;
+  for (const part of sentences(text)) {
+    if (gen !== speakGeneration) return false;
+    ok = (await speakOne(part, { lang, rate })) && ok;
+  }
+  return gen === speakGeneration && ok;
+}
+
 export function stopSpeaking() {
+  speakGeneration++;
   if (synthesisSupported) window.speechSynthesis.cancel();
 }
 

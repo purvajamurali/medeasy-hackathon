@@ -26,30 +26,59 @@ const TA_NUM = { பத்து: 10, இருபது: 20, முப்பத
 
 const tokens = (s) => String(s || '').toLowerCase().replace(/[.,!?;:()]/g, ' ').split(/\s+/).filter(Boolean);
 
-/** Digits from speech, e.g. "nine eight seven 6 5 4 double three" -> "987654 33". */
-export function spokenDigits(text) {
+// Words that are digits but also ordinary filler ("my number is for…", "say it to me").
+const AMBIGUOUS = new Set(['to', 'too', 'for', 'do', 'oh']);
+const REPEAT = { double: 2, dabal: 2, dubble: 2, triple: 3, tripple: 3, tribble: 3 };
+
+/** Native-script digits (Devanagari ०-९, Tamil ௦-௯) to ASCII. */
+function asciiDigits(s) {
+  return String(s || '')
+    .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966))
+    .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6));
+}
+
+/**
+ * Digits from speech. Handles what speech engines actually write:
+ * "98765-43210", "+91 98765 43210", "nine eight seven…", "double three",
+ * "ninety eight forty three…", and Hindi/Tamil digit words or numerals.
+ * strict=true ignores words like "to"/"for" that are usually filler.
+ */
+export function spokenDigits(text, { strict = false } = {}) {
   let out = '';
-  const t = tokens(text);
+  const t = tokens(asciiDigits(text));
   for (let i = 0; i < t.length; i++) {
     const w = t[i];
-    if (/^\d+$/.test(w)) out += w;
-    else if ((w === 'double' || w === 'triple') && i + 1 < t.length) {
-      const next = /^\d$/.test(t[i + 1]) ? t[i + 1] : WORD_TO_DIGIT[t[i + 1]];
-      if (next !== undefined) {
-        out += next.repeat(w === 'double' ? 2 : 3);
+    const word = (x) => (strict && AMBIGUOUS.has(x) ? undefined : WORD_TO_DIGIT[x]);
+    if (/\d/.test(w)) out += w.replace(/\D/g, ''); // "98765-43210", "+91", "9876543210."
+    else if (REPEAT[w] && i + 1 < t.length) {
+      const nx = t[i + 1];
+      const d = /^\d$/.test(nx) ? nx : WORD_TO_DIGIT[nx];
+      if (d !== undefined) {
+        out += d.repeat(REPEAT[w]);
         i++;
       }
-    } else if (WORD_TO_DIGIT[w] !== undefined) out += WORD_TO_DIGIT[w];
+    } else if (TENS[w] !== undefined) {
+      const v = TENS[w];
+      const nx = t[i + 1];
+      const unit = nx !== undefined && v >= 20 && v % 10 === 0 ? word(nx) : undefined;
+      if (unit !== undefined && unit !== '0') {
+        out += String(v + Number(unit));
+        i++;
+      } else out += String(v);
+    } else if (word(w) !== undefined) out += word(w);
   }
   return out;
 }
 
-/** A 10-digit Indian mobile number from speech, or null. */
-export function parseMobile(text) {
-  let d = spokenDigits(text);
+function mobileFrom(d) {
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
   if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   return /^[6-9]\d{9}$/.test(d) ? d : null;
+}
+
+/** A 10-digit Indian mobile number from speech, or null. */
+export function parseMobile(text) {
+  return mobileFrom(spokenDigits(text, { strict: true })) || mobileFrom(spokenDigits(text));
 }
 
 /** An age 0-130 from speech, or null. */
@@ -88,22 +117,24 @@ export function parseGender(text) {
   return null;
 }
 
-const YES = /\b(yes|yeah|yep|correct|right|agree|ok|okay|sure|haan|han|ji|sahi|theek|thik|aamaa|aama|aam|seri|sari|sammatham)\b|हाँ|हां|जी|सही|ठीक|सहमत|ஆமாம்|சரி|சம்மதம்/i;
-const NO = /\b(no|nope|wrong|not|disagree|nahi|nahin|galat|illai|illa|venda|vendam)\b|नहीं|गलत|இல்லை|வேண்டாம்|தவறு/i;
+const YES = /\b(yes|yeah|yep|yup|ya|correct|right|agree[sd]?|accept(ed)?|ok|okay|sure|fine|alright|of course|i do|haan|han|haa|ji|sahi|theek|thik|manzoor|manjur|sweekar|aamaa|aama|aam|seri|sari|sammatham|sammathikiren|oppukolgiren)\b|हाँ|हां|जी|सही|ठीक|सहमत|मंज़ूर|मंजूर|स्वीकार|ஆமாம்|ஆம்|சரி|சம்மத|ஒப்புக்கொள்|ஒப்புக்கொண்|ஓகே/i;
+const NO = /\b(no|nope|wrong|not|disagree|don't|do not|nahi|nahin|galat|illai|illa|venda|vendam|maatten)\b|नहीं|नही|गलत|இல்லை|வேண்டாம்|தவறு|மாட்டேன்/i;
+const NOT_REALLY_NO = /\b(no problem|no objection|not a problem|why not|nahi hai koi)\b|कोई (बात|दिक्कत|आपत्ति) नहीं|ஆட்சேபனை இல்லை|பிரச்சனை இல்லை/i;
 /** 'yes' | 'no' | null */
 export function parseYesNo(text) {
   const s = String(text || '');
   const no = NO.test(s);
   const yes = YES.test(s);
-  if (no && !/\b(no problem)\b/i.test(s)) return 'no';
+  if (NOT_REALLY_NO.test(s)) return 'yes';
+  if (no) return 'no';
   if (yes) return 'yes';
   return null;
 }
 
 const LANGS = [
-  ['ta', /\b(tamil|thamizh|tamizh)\b|தமிழ்/i],
-  ['hi', /\b(hindi|hindustani)\b|हिन्दी|हिंदी/i],
-  ['en', /\b(english|angrezi|aangilam)\b|अंग्रेज़ी|अंग्रेजी|ஆங்கிலம்/i],
+  ['ta', /\b(tamil|thamizh|tamizh|thamil)\b|தமிழ்|तमिल/i],
+  ['hi', /\b(hindi|hindustani)\b|हिन्दी|हिंदी|ஹிந்தி|இந்தி/i],
+  ['en', /\b(english|angrezi|angreji|aangilam|inglish)\b|अंग्रेज़ी|अंग्रेजी|इंग्लिश|ஆங்கிலம்|இங்கிலீஷ்/i],
 ];
 export function parseLanguage(text) {
   for (const [code, re] of LANGS) if (re.test(String(text || ''))) return code;
