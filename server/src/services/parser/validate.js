@@ -3,6 +3,7 @@
  * (rule parser, Claude, or manual entry). Runs again on every save.
  */
 const formulary = require('../formulary');
+const { checkItem, HARD_STOP_CODES } = require('../safety');
 
 const REQUIRED = [
   ['medicine_name', 'medicine', 'Medicine name is required.'],
@@ -45,19 +46,18 @@ function validateItem(item, patient) {
     flags.push(v('strength', 'warning', 'non_standard_strength', `${item.strength} is not a stocked strength (stocked: ${med.strengths.join(', ')}).`));
   }
 
-  const allergies = String((patient && patient.allergies) || '').toLowerCase();
-  if (allergies && item.medicine_name) {
-    const terms = allergies.split(/[,;/]+/).map((t) => t.trim()).filter((t) => t.length >= 3);
-    const hay = [item.medicine_name, med && med.name, med && med.drug_class].filter(Boolean).join(' ').toLowerCase();
-    const hit = terms.find((t) => hay.includes(t) || t.includes((med && med.name.toLowerCase()) || '\u0000'));
-    if (hit) flags.push(v('allergy', 'error', 'allergy', `Recorded allergy: "${hit}". Confirm this medicine is safe for the patient.`));
-  }
+  // Clinical guardrails: overdose, age cautions, allergy and cross-reactivity.
+  flags.push(...checkItem(item, patient));
   return flags;
 }
 
-/** Combine persisted parse flags with fresh validation flags. */
+/**
+ * Combine persisted flags with fresh validation flags. Parse flags (what was
+ * heard) and AI review flags (added by the LLM safety review) are kept; every
+ * rule-based flag is recomputed.
+ */
 function mergeFlags(existing, fresh) {
-  const keep = (existing || []).filter((f) => f.source === 'parse');
+  const keep = (existing || []).filter((f) => f.source === 'parse' || f.source === 'ai');
   return [...keep, ...fresh];
 }
 
@@ -66,7 +66,7 @@ function unresolved(item) {
   const confirmed = new Set(item.confirmed || []);
   return (item.flags || []).filter((f) => {
     if (f.level === 'info') return false;
-    if (f.source === 'validate' && (f.code === 'missing' || f.code === 'invalid')) return true;
+    if ((f.source === 'validate' || f.source === 'safety') && HARD_STOP_CODES.has(f.code)) return true;
     return !confirmed.has(f.field);
   });
 }

@@ -51,7 +51,8 @@ function prepareItem(input, existing, patient) {
     confirmed: Array.isArray(input.confirmed) ? [...new Set(input.confirmed)] : [],
   };
   item.quantity = quantityFor(item) ?? (input.quantity ? Number(input.quantity) : null);
-  const parseFlags = Array.isArray(input.flags) ? input.flags.filter((f) => f && f.source === 'parse') : [];
+  // Keep what the parser heard and what the AI review raised; every rule flag is recomputed.
+  const parseFlags = Array.isArray(input.flags) ? input.flags.filter((f) => f && (f.source === 'parse' || f.source === 'ai')) : [];
   item.flags = mergeFlags(parseFlags, validateItem(item, patient));
   return item;
 }

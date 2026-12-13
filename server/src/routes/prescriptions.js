@@ -7,6 +7,9 @@ const time = require('../services/time');
 const { extractPrescription } = require('../services/parser');
 const { getPrescription, prepareItem, writeItems, patientView } = require('../services/prescriptions');
 const { unresolved } = require('../services/parser/validate');
+const { applyPrescriptionChecks } = require('../services/safety');
+const { aiReview } = require('../services/safety/ai-review');
+const history = require('../services/history');
 const reminders = require('../services/reminders');
 const { assignColors } = require('../services/colors');
 const { validate, HttpError } = require('./util');
@@ -58,8 +61,38 @@ router.post('/extract', requireRole('doctor'), async (req, res) => {
     return res.json({ items: [], warnings: [], unclear: true, message: 'The dictation was too short or unclear. Please repeat.' });
   }
   const result = await extractPrescription(transcript, { patient, speechConfidence });
+  applyPrescriptionChecks(result.items, patient);
   audit(req, 'prescription.extracted', 'patient', patientId, { engine: result.engine, items: result.items.length });
   res.json(result);
+});
+
+// ---- guardrails: re-run the rule checks on a draft (used live while the doctor edits) ----
+const DraftInput = z.object({ patientId: z.string(), rxId: z.union([z.number(), z.string()]).nullable().optional(), items: z.array(ItemInput).max(20) });
+
+function checkDraft(data) {
+  const patient = loadPatient(data.patientId);
+  const rxId = data.rxId ? Number(data.rxId) : null;
+  const items = data.items.map((i) => prepareItem(i, null, patient));
+  applyPrescriptionChecks(items, patient, rxId);
+  return { patient, items };
+}
+
+router.post('/check', requireRole('doctor'), (req, res) => {
+  const { items } = checkDraft(validate(DraftInput, req.body));
+  res.json({ items: items.map((it) => ({ flags: it.flags, unresolved: unresolved(it) })) });
+});
+
+// ---- AI safety second opinion (LLM). Rules always run first; the model can only add warnings. ----
+router.post('/ai-review', requireRole('doctor'), async (req, res) => {
+  const { patient, items } = checkDraft(validate(DraftInput, req.body));
+  // Clear earlier AI flags: this review replaces them.
+  for (const it of items) it.flags = it.flags.filter((f) => f.source !== 'ai');
+  const review = await aiReview(items, patient, history.reviewContext(patient.id));
+  items.forEach((it, i) => {
+    it.flags = [...it.flags, ...review.items[i]];
+  });
+  audit(req, 'prescription.ai_review', 'patient', patient.id, { status: review.status, concerns: review.concerns.length });
+  res.json({ status: review.status, message: review.message || null, items: items.map((it) => ({ flags: it.flags, unresolved: unresolved(it) })) });
 });
 
 // ---- doctor work queue ----------------------------------------------------------
@@ -85,7 +118,7 @@ router.get('/queue', requireRole('doctor'), (req, res) => {
 router.post('/', requireRole('doctor'), (req, res) => {
   const data = validate(RxInput, req.body);
   const patient = loadPatient(data.patientId);
-  const items = data.items.map((i) => prepareItem(i, null, patient));
+  const items = applyPrescriptionChecks(data.items.map((i) => prepareItem(i, null, patient)), patient);
   const db = getDb();
   const nowIso = time.iso(time.now());
   const id = db.transaction(() => {
@@ -120,7 +153,7 @@ router.put('/:id', requireRole('doctor'), (req, res) => {
   if (!['pending_approval', 'clarification_requested'].includes(rx.status)) throw new HttpError(409, `A ${rx.status.replace('_', ' ')} prescription cannot be edited.`);
   const data = validate(RxInput.omit({ patientId: true }).partial({ transcript: true }), req.body);
   const patient = loadPatient(rx.patient_id);
-  const items = data.items.map((i, idx) => prepareItem(i, rx.items[idx], patient));
+  const items = applyPrescriptionChecks(data.items.map((i, idx) => prepareItem(i, rx.items[idx], patient)), patient, rx.id);
   const db = getDb();
   const wasClarification = rx.status === 'clarification_requested';
   db.transaction(() => {

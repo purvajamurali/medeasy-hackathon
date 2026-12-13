@@ -42,7 +42,17 @@ const config = {
     anthropicApiKey: /^sk-/.test(process.env.ANTHROPIC_API_KEY || '') ? process.env.ANTHROPIC_API_KEY : '',
     anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
   },
+
+  // LLM features beyond extraction: AI safety second opinion on prescriptions and
+  // patient-history summaries for doctors. On whenever a real API key is present
+  // (set AI_ASSIST=false to turn them off). Without a key the rule-based guardrails
+  // and summaries still work; the AI layer can only ever add warnings.
+  ai: {
+    enabled: bool(process.env.AI_ASSIST, true),
+    timeoutMs: int(process.env.AI_TIMEOUT_MS, 20000),
+  },
 };
+config.ai.available = config.ai.enabled && !!config.extraction.anthropicApiKey;
 
 if (config.env === 'production' && config.jwtSecret === 'dev-only-change-me') {
   // eslint-disable-next-line no-console
