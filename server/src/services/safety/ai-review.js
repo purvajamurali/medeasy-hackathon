@@ -68,7 +68,7 @@ function sanitizeConcerns(raw, itemCount) {
 
 // Rule flags already covering a category: don't repeat them as AI warnings.
 const RULE_COVERS = {
-  overdose: (f) => f.field === 'dose_qty' && /overdose|high_daily_dose/.test(f.code),
+  overdose: (f) => /overdose|high_daily_dose/.test(f.code),
   allergy: (f) => f.field === 'allergy',
   interaction: (f) => f.field === 'interaction' && f.code === 'interaction',
   duplicate: (f) => f.field === 'interaction' && /duplicate|already_taking/.test(f.code),

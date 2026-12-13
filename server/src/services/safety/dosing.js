@@ -120,7 +120,7 @@ function checkDose(item, patient) {
   if (perDose === null) return out;
 
   if (age !== null && age < 12) {
-    out.push(flag('dose_qty', 'warning', 'paediatric_dose', `Patient is ${age} — check the weight-based dose. Adult limits are shown only as a ceiling.`));
+    out.push(flag('safety', 'warning', 'paediatric_dose', `Patient is ${age} — check the weight-based dose. Adult limits are shown only as a ceiling.`));
   }
   if (age !== null && age >= 65 && lim.elderlyNote) out.push(flag('safety', 'warning', 'elderly_caution', lim.elderlyNote));
 
@@ -136,7 +136,7 @@ function checkDose(item, patient) {
   if (!loading && daily > lim.hard) {
     out.push(flag('dose_qty', 'error', 'overdose', `Overdose: ${fmt(daily, unit)} per day of ${item.medicine_name} exceeds the maximum of ${fmt(lim.hard, unit)}/day. Change the dose or frequency.`));
   } else if (!loading && daily > lim.usual) {
-    out.push(flag('dose_qty', 'warning', 'high_daily_dose', `${fmt(daily, unit)} per day is above the usual maximum of ${fmt(lim.usual, unit)}/day.${lim.usualNote ? ` ${lim.usualNote}` : ''} Confirm.`));
+    out.push(flag('safety', 'warning', 'high_daily_dose', `${fmt(daily, unit)} per day is above the usual maximum of ${fmt(lim.usual, unit)}/day.${lim.usualNote ? ` ${lim.usualNote}` : ''} Confirm.`));
   }
   return out;
 }

@@ -6,6 +6,7 @@ import { Alert, CallStatus, Empty, ErrorBox, FlagBadge, Loading, Modal, useLoad,
 import { fmtDateTime, SLOT_LABEL } from '../../format';
 import { DemographicFields } from './RegisterPatient';
 import Icon from '../../components/Icon';
+import VisitReason from '../../components/VisitReason';
 import { PatientCard, PrintModal } from '../../components/Printables';
 
 const FIELD = { name: 'Name', age: 'Age', gender: 'Gender', mobile: 'Mobile', address: 'Address', preferred_language: 'Language' };
@@ -106,6 +107,7 @@ export default function StaffPatient() {
         </div>
 
         <aside className="stack">
+          <VisitReason patient={data.patient} visits={data.visits || []} onSaved={reload} />
           <div className="card">
             <h3>Follow-up flags</h3>
             {data.flags.length === 0 ? <p className="faint">None</p> : (

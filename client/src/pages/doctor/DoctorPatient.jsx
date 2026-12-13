@@ -4,6 +4,8 @@ import { api } from '../../api';
 import { Empty, ErrorBox, Loading, StatusBadge, useLoad, useToast } from '../../components/ui';
 import { doseLabel, fmtDate, frequencyLabel, TIMING_LABEL } from '../../format';
 import Icon from '../../components/Icon';
+import PatientSummary from '../../components/PatientSummary';
+import VisitReason from '../../components/VisitReason';
 
 const LANG = { en: 'English', hi: 'Hindi', ta: 'Tamil' };
 
@@ -12,6 +14,7 @@ export default function DoctorPatient() {
   const toast = useToast();
   const { data, error, loading, reload } = useLoad(() => api.get(`/patients/${id}`), [id]);
   const [editAllergy, setEditAllergy] = useState(null);
+  const [summaryKey, setSummaryKey] = useState(0);
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} />;
@@ -24,6 +27,7 @@ export default function DoctorPatient() {
     toast('Allergies updated');
     setEditAllergy(null);
     reload();
+    setSummaryKey((k) => k + 1);
   };
 
   return (
@@ -38,6 +42,8 @@ export default function DoctorPatient() {
         <Link className="btn primary big" to={`/doctor/prescribe/${p.id}?start=1`}><Icon name="mic" size={22} /> New voice prescription</Link>
       </div>
       <div className="grid side">
+        <div className="stack">
+        <PatientSummary patientId={p.id} refreshKey={summaryKey} />
         <div className="card">
           <h2>Prescription history</h2>
           {data.prescriptions.length === 0 && <Empty>No prescriptions yet.</Empty>}
@@ -58,7 +64,9 @@ export default function DoctorPatient() {
             </div>
           ))}
         </div>
+        </div>
         <aside className="stack">
+          <VisitReason patient={p} visits={data.visits || []} onSaved={() => { reload(); setSummaryKey((k) => k + 1); }} />
           <div className="card">
             <h3>Allergies</h3>
             {editAllergy === null ? (
