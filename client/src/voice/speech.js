@@ -215,11 +215,14 @@ export function ringTone() {
 
 /**
  * Listen once for a short answer (no React state). Resolves with
- * { text, confidence, error } when the speaker pauses or after timeoutMs.
+ * { text, confidence, error } as soon as one of these happens:
+ *  - isComplete(text) says the answer is complete (e.g. 10 mobile digits heard),
+ *  - the speaker has been silent for silenceMs after starting to talk,
+ *  - timeoutMs passes (also covers "nobody said anything").
  * Used by guided voice flows (registration, pharmacy commands, visit reason).
  */
 let activeOnce = null;
-export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = false, onInterim } = {}) {
+export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = false, onInterim, isComplete, silenceMs = 1800 } = {}) {
   return new Promise((resolve) => {
     if (!SR) return resolve({ text: '', confidence: null, error: 'not-supported' });
     if (activeOnce) activeOnce.abort();
@@ -229,8 +232,10 @@ export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = fals
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     let text = '';
+    let heard = ''; // final + interim: what we have so far, even if the engine hasn't finalised it
     let conf = null;
     let error = null;
+    let silence = null;
     rec.onresult = (e) => {
       let live = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -240,7 +245,14 @@ export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = fals
           if (typeof r[0].confidence === 'number' && r[0].confidence > 0) conf = r[0].confidence;
         } else live += r[0].transcript;
       }
-      if (onInterim) onInterim(`${text} ${live}`.trim());
+      heard = `${text} ${live}`.trim();
+      if (onInterim) onInterim(heard);
+      if (isComplete && isComplete(heard)) {
+        rec.stop();
+        return;
+      }
+      clearTimeout(silence);
+      silence = setTimeout(() => rec.stop(), silenceMs);
     };
     rec.onerror = (e) => {
       error = e.error;
@@ -248,8 +260,11 @@ export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = fals
     const timer = setTimeout(() => rec.stop(), timeoutMs);
     rec.onend = () => {
       clearTimeout(timer);
+      clearTimeout(silence);
       if (activeOnce === rec) activeOnce = null;
-      resolve({ text: text.trim(), confidence: conf, error });
+      // Stopping early can drop the last interim words: keep the longer of the two.
+      const out = heard.length > text.length ? heard : text;
+      resolve({ text: out.trim(), confidence: conf, error });
     };
     activeOnce = rec;
     try {

@@ -47,14 +47,18 @@ const SAY = {
   },
 };
 
+// timeoutMs: give up if nothing is said. silenceMs: stop this long after the speaker pauses.
+// complete: stop the moment the answer is usable (no waiting for the timeout).
 const STEPS = [
-  { key: 'name', label: 'Name', parse: parseName },
-  { key: 'age', label: 'Age', parse: parseAge },
-  { key: 'gender', label: 'Gender', parse: parseGender },
-  { key: 'mobile', label: 'Mobile', parse: parseMobile, timeoutMs: 14000, continuous: true },
-  { key: 'address', label: 'Address', parse: (t) => (t && t.trim().length >= 5 ? t.trim() : null), timeoutMs: 16000, continuous: true },
-  { key: 'visitReason', label: 'Reason for visit', parse: (t) => (t && t.trim().length >= 3 ? t.trim() : null), timeoutMs: 15000, continuous: true, optional: true },
-  { key: 'consent', label: 'Consent', parse: parseYesNo },
+  { key: 'name', label: 'Name', parse: parseName, timeoutMs: 9000, silenceMs: 1500 },
+  // No early stop for age: "sixty…" would cut off "…eight". The short pause ends it instead.
+  { key: 'age', label: 'Age', parse: parseAge, timeoutMs: 7000, silenceMs: 1200 },
+  { key: 'gender', label: 'Gender', parse: parseGender, timeoutMs: 7000, silenceMs: 1200, complete: (t) => parseGender(t) !== null },
+  // People pause between digit groups, so allow longer gaps — but stop as soon as 10 valid digits are heard.
+  { key: 'mobile', label: 'Mobile', parse: parseMobile, timeoutMs: 15000, silenceMs: 3000, continuous: true, complete: (t) => parseMobile(t) !== null },
+  { key: 'address', label: 'Address', parse: (t) => (t && t.trim().length >= 5 ? t.trim().slice(0, 300) : null), timeoutMs: 15000, silenceMs: 2200, continuous: true },
+  { key: 'visitReason', label: 'Reason for visit', parse: (t) => (t && t.trim().length >= 3 ? t.trim().slice(0, 500) : null), timeoutMs: 12000, silenceMs: 2200, continuous: true, optional: true },
+  { key: 'consent', label: 'Consent', parse: parseYesNo, timeoutMs: 8000, silenceMs: 1200, complete: (t) => parseYesNo(t) !== null },
 ];
 const LANG_BUTTONS = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], ['en', 'English']];
 
@@ -63,7 +67,7 @@ const LANG_BUTTONS = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], [
  * language, listens, and fills the form. Nothing is saved until the staff member
  * checks the form and presses Register.
  */
-export default function VoiceRegistration({ language, onLanguage, onField, onConsent, consentText, enabledLangs }) {
+export default function VoiceRegistration({ language, onLanguage, onField, onConsent, consentText, enabledLangs, onDone }) {
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(null);
   const [live, setLive] = useState('');
@@ -99,7 +103,7 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
     const say = (text) => (cancelled.current ? Promise.resolve() : speak(text, { lang: tag, rate: 0.92 }));
     const hear = async (s) => {
       setLive('');
-      const r = await listenOnce({ lang: tag, timeoutMs: s.timeoutMs || 8000, continuous: !!s.continuous, onInterim: setLive });
+      const r = await listenOnce({ lang: tag, timeoutMs: s.timeoutMs || 8000, silenceMs: s.silenceMs, isComplete: s.complete, continuous: !!s.continuous, onInterim: setLive });
       setLive('');
       return r.text;
     };
@@ -116,7 +120,7 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
         value = s.parse(heard);
         if (s.key === 'mobile' && value) {
           await say(t.mobileCheck(value.split('').join(' ')));
-          const ok = parseYesNo(await hear({ timeoutMs: 6000 }));
+          const ok = parseYesNo(await hear({ timeoutMs: 6000, silenceMs: 1200, complete: (x) => parseYesNo(x) !== null }));
           if (ok === 'no') value = null;
         }
       }
@@ -130,6 +134,7 @@ export default function VoiceRegistration({ language, onLanguage, onField, onCon
     }
     setStep(null);
     setRunning(false);
+    if (onDone) onDone();
   };
 
   return (
