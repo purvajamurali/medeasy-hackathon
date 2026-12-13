@@ -46,6 +46,14 @@
   --color-slot-off: #eef2f1;
   --color-slot-off-ink: #6a7873;    /* empty slot glyph (decorative; dash also shown) */
 
+  /* ---- patient profile hero (white text on it ≥ 7:1) ---------------- */
+  --color-profile-hero-2: #0d4d6b;
+  --color-profile-hero-3: #133d52;
+  --color-on-hero-wash: rgb(255 255 255 / 0.14);   /* chips + avatar fill on the hero */
+  --color-on-hero-edge: rgb(255 255 255 / 0.55);   /* avatar ring, outline button */
+  --color-on-hero-hover: rgb(255 255 255 / 0.10);
+  --color-qr-paper: #ffffff;
+
   /* ---- call screen (a phone UI, always dark) ------------------------- */
   --color-call-bg: #10211c;
   --color-call-panel: rgb(255 255 255 / 0.08);
