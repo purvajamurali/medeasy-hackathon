@@ -102,6 +102,15 @@ function seed({ reset = false } = {}) {
       { medicine_id: 'azithromycin', medicine_name: 'Azithromycin', form: 'tablet', strength: '500 mg', dose_qty: 1, dose_unit: 'tablet', frequency: '1-0-0', slots: ['morning'], timing: 'before_food', duration_days: 5, quantity: 5, instructions: 'Complete the full course', pharmacy_status: 'verified', dispensed_qty: 5 },
     ], { daysAgo: 1 });
 
+    // Why each patient came in (spoken at the desk) — feeds the doctor's history summary.
+    const visit = d.prepare('INSERT INTO visits (patient_id, reason, channel, recorded_by, created_at) VALUES (?,?,?,?,?)');
+    visit.run('MED-2026-00001', 'Fever with body ache for three days', 'voice', ids.staff, ts(-75));
+    visit.run('MED-2026-00001', 'Sore throat and fever since two days, also wants her sugar checked', 'voice', ids.staff, ts(0, -1));
+    visit.run('MED-2026-00002', 'Diabetes review — sugar readings above 250 at home, feeling tired', 'voice', ids.staff, ts(-2));
+    visit.run('MED-2026-00003', 'Routine check — cholesterol report from the camp was high', 'typed', ids.staff, ts(0, -2));
+    visit.run('MED-2026-00004', 'Headache and high BP reading at the pharmacy', 'voice', ids.staff, ts(0, -1));
+    visit.run('MED-2026-00005', 'Cough with fever for a week', 'typed', ids.staff, ts(-1));
+
     // Reminder history for Ramesh (2 missed in a row) and John (help).
     const rem = d.prepare('INSERT INTO reminders (prescription_id, patient_id, slot, item_ids, scheduled_at, status, attempt, kind, call_started_at, responded_at, response, response_channel, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
     const rItem = d.prepare('SELECT id FROM prescription_items WHERE prescription_id = ?');

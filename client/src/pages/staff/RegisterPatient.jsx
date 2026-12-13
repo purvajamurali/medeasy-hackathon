@@ -5,6 +5,8 @@ import { useAuth } from '../../auth';
 import { Alert, Field } from '../../components/ui';
 import Icon from '../../components/Icon';
 import { speak, stopSpeaking } from '../../voice/speech';
+import VoiceRegistration from '../../components/VoiceRegistration';
+import DictateButton from '../../components/DictateButton';
 
 export const EMPTY_FORM = { name: '', age: '', gender: '', mobile: '', address: '', preferred_language: '' };
 
@@ -75,7 +77,14 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(null);
+  const [visitReason, setVisitReason] = useState('');
+  const [channel, setChannel] = useState('typed');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setFromVoice = (k, v) => {
+    setChannel('voice');
+    if (k === 'visitReason') setVisitReason(v);
+    else set(k, v);
+  };
 
   useEffect(() => {
     if (form.name.trim().length < 3 && form.mobile.length < 10) {
@@ -105,7 +114,7 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.post('/patients', { ...form, age: Number(form.age), consent, confirmNotDuplicate: override });
+      const r = await api.post('/patients', { ...form, age: Number(form.age), consent, confirmNotDuplicate: override, channel, visitReason: visitReason.trim() || undefined });
       onCreated(r);
     } catch (err) {
       if (err.status === 409) setMatches(err.body.matches || []);
@@ -124,7 +133,21 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
       <form className="card" onSubmit={submit}>
         <div className="card-title"><Icon name="userPlus" /> <h2>New registration</h2></div>
         {error && <Alert kind="error">{error}</Alert>}
+        <VoiceRegistration
+          language={form.preferred_language}
+          onLanguage={(l) => set('preferred_language', l)}
+          onField={setFromVoice}
+          onConsent={(yes) => setConsent(yes)}
+          consentText={(l) => (CONSENT[l] || CONSENT.en).text}
+          enabledLangs={(meta.languages || []).filter((l) => l.enabled).map((l) => l.code)}
+        />
         <DemographicFields form={form} set={set} languages={meta.languages || []} />
+        <Field label="Reason for visit today" hint="Optional — goes to the doctor">
+          <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <textarea value={visitReason} onChange={(e) => setVisitReason(e.target.value)} maxLength={500} style={{ minHeight: 48, flex: 1 }} placeholder="e.g. Fever and cough for three days" />
+            <DictateButton lang={{ hi: 'hi-IN', ta: 'ta-IN' }[form.preferred_language] || 'en-IN'} label="Speak" onText={(t) => setFromVoice('visitReason', `${visitReason} ${t}`.trim())} />
+          </div>
+        </Field>
         <div className={`consent ${consent ? 'given' : ''}`}>
           <div className="row between">
             <b><Icon name="shield" size={18} /> Patient consent</b>

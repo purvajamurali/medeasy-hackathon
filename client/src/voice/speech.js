@@ -212,3 +212,55 @@ export function ringTone() {
     ctx.close();
   };
 }
+
+/**
+ * Listen once for a short answer (no React state). Resolves with
+ * { text, confidence, error } when the speaker pauses or after timeoutMs.
+ * Used by guided voice flows (registration, pharmacy commands, visit reason).
+ */
+let activeOnce = null;
+export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = false, onInterim } = {}) {
+  return new Promise((resolve) => {
+    if (!SR) return resolve({ text: '', confidence: null, error: 'not-supported' });
+    if (activeOnce) activeOnce.abort();
+    const rec = new SR();
+    rec.lang = lang;
+    rec.continuous = continuous;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let text = '';
+    let conf = null;
+    let error = null;
+    rec.onresult = (e) => {
+      let live = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) {
+          text = `${text} ${r[0].transcript}`.trim();
+          if (typeof r[0].confidence === 'number' && r[0].confidence > 0) conf = r[0].confidence;
+        } else live += r[0].transcript;
+      }
+      if (onInterim) onInterim(`${text} ${live}`.trim());
+    };
+    rec.onerror = (e) => {
+      error = e.error;
+    };
+    const timer = setTimeout(() => rec.stop(), timeoutMs);
+    rec.onend = () => {
+      clearTimeout(timer);
+      if (activeOnce === rec) activeOnce = null;
+      resolve({ text: text.trim(), confidence: conf, error });
+    };
+    activeOnce = rec;
+    try {
+      rec.start();
+    } catch (err) {
+      clearTimeout(timer);
+      resolve({ text: '', confidence: null, error: String(err.message || err) });
+    }
+  });
+}
+
+export function stopListening() {
+  if (activeOnce) activeOnce.stop();
+}

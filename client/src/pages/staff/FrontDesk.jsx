@@ -7,6 +7,8 @@ import { Alert, Empty } from '../../components/ui';
 import { PatientCard, PrintModal } from '../../components/Printables';
 import { fmtDate } from '../../format';
 import { RegistrationForm } from './RegisterPatient';
+import DictateButton from '../../components/DictateButton';
+import { spokenDigits } from '../../voice/parse';
 
 const LANG = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்' };
 const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -106,6 +108,16 @@ export default function FrontDesk() {
               aria-label="Search patients"
             />
             {q && <button className="ghost small icon-btn" onClick={() => setQ('')} aria-label="Clear"><Icon name="x" size={18} /></button>}
+            <DictateButton
+              label="Say name or number"
+              continuous={false}
+              timeoutMs={8000}
+              onText={(t) => {
+                // "nine eight seven..." -> digits; otherwise search by the spoken name
+                const d = spokenDigits(t);
+                setQ(d.length >= 4 && d.length >= t.replace(/\D/g, '').length ? d : t.replace(/[.?!]+$/, ''));
+              }}
+            />
             <button className="primary" onClick={startRegister}><Icon name="userPlus" size={18} /> New patient</button>
           </div>
 

@@ -5,7 +5,7 @@ import { useAuth } from '../../auth';
 import { Alert, ErrorBox, Loading, Modal, useLoad, useToast } from '../../components/ui';
 import { readBack } from '../../format';
 import { openMicrophone, recognitionSupported, speak, stopSpeaking, useMicLevel, useSpeechRecognition } from '../../voice/speech';
-import RxItemEditor, { itemBlocking } from './RxItemEditor';
+import RxItemEditor, { GUARD_FIELDS, itemBlocking } from './RxItemEditor';
 import Icon from '../../components/Icon';
 import MicButton from '../../components/MicButton';
 
@@ -29,6 +29,22 @@ function calcQuantity(it) {
   if (!n) return null;
   const days = it.frequency === 'WEEKLY' ? Math.ceil(it.duration_days / 7) : it.duration_days;
   return Math.ceil(it.dose_qty * n * days);
+}
+
+/** The clinical content of an item (what guardrails depend on), ignoring flags and review state. */
+const clinicalSig = (it) => JSON.stringify([it.medicine_id, it.medicine_name, it.strength, it.dose_qty, it.dose_unit, it.frequency, it.slots, it.timing, it.duration_days]);
+const draftSig = (items) => items.map(clinicalSig).join('|');
+const GUARD_KEYS = GUARD_FIELDS.map(([f]) => f);
+
+/**
+ * Apply fresh flags from the server. A guardrail that was already ticked as
+ * reviewed is un-ticked if a NEW warning appears in it, so nothing new slips
+ * through on an old confirmation.
+ */
+function withFlags(item, flags) {
+  const before = new Set((item.flags || []).map((f) => `${f.field}|${f.message}`));
+  const reopened = new Set(flags.filter((f) => GUARD_KEYS.includes(f.field) && !before.has(`${f.field}|${f.message}`)).map((f) => f.field));
+  return { ...item, flags, confirmed: (item.confirmed || []).filter((c) => !reopened.has(c)) };
 }
 
 const blankItem = () => ({ medicine_id: null, medicine_name: '', strength: '', dose_qty: null, dose_unit: null, frequency: null, slots: [], timing: null, duration_days: null, instructions: '', flags: [], confirmed: [] });
@@ -61,6 +77,31 @@ export default function Prescribe() {
   const prompted = useRef(false);
   const autoStarted = useRef(false);
   const [engineWarnings, setEngineWarnings] = useState([]);
+  const [ai, setAi] = useState({ status: null, message: null, sig: null, running: false });
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const sig = draftSig(items);
+
+  // Guardrails: re-run the server's rule checks (dose, allergy, interactions) whenever the
+  // clinical content changes, so warnings stay in step with what the doctor is editing.
+  useEffect(() => {
+    if (!items.length || !patientQ.data) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const r = await api.post('/prescriptions/check', { patientId, rxId: rx ? rx.id : null, items: itemsRef.current });
+        if (draftSig(itemsRef.current) !== sig) return; // edited again meanwhile
+        // Say new allergy / overdose alerts out loud: the doctor may be dictating, not reading.
+        const seen = new Set(itemsRef.current.flatMap((it) => (it.flags || []).map((f) => f.message)));
+        const alarm = r.items.flatMap((x) => x.flags).find((f) => f.level === 'error' && ['allergy', 'overdose'].includes(f.code) && !seen.has(f.message));
+        if (alarm) speak(alarm.code === 'allergy' ? `Allergy alert. ${alarm.message.replace(/^ALLERGY:\s*/, '')}` : `Overdose alert. ${alarm.message}`, { lang: 'en-IN' });
+        setItems((cur) => cur.map((it, i) => (r.items[i] ? withFlags(it, r.items[i].flags) : it)));
+      } catch {
+        /* offline: the server re-checks on save anyway */
+      }
+    }, 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, patientQ.data]);
 
   // Editing an existing pending / queried prescription
   useEffect(() => {
@@ -82,6 +123,7 @@ export default function Prescribe() {
   if (patientQ.error) return <ErrorBox error={patientQ.error} />;
   const patient = patientQ.data.patient;
   const formulary = formQ.data ? formQ.data.medicines : [];
+  const todayVisit = (patientQ.data.visits || []).find((v) => Date.now() - Date.parse(v.created_at) < 86400000) || null;
   const editable = !rx || ['pending_approval', 'clarification_requested'].includes(rx.status);
 
   const startDictation = async () => {
@@ -132,6 +174,8 @@ export default function Prescribe() {
       setFailures(0);
       const next = r.items.map((it) => ({ ...it, quantity: calcQuantity(it) }));
       setItems((cur) => [...cur.filter((c) => c.medicine_name || c.strength), ...next]);
+      const alarm = next.flatMap((it) => it.flags || []).find((f) => f.level === 'error' && ['allergy', 'overdose'].includes(f.code));
+      if (alarm) speak(alarm.code === 'allergy' ? `Allergy alert. ${alarm.message.replace(/^ALLERGY:\s*/, '')}` : `Overdose alert. ${alarm.message}`, { lang: 'en-IN' });
       const issues = next.reduce((a, it) => a + itemBlocking(it).length, 0);
       setNotice({ kind: issues ? 'warn' : 'ok', text: `${next.length} medicine${next.length > 1 ? 's' : ''} extracted.${issues ? ` ${issues} highlighted field${issues > 1 ? 's' : ''} need your review — nothing has been guessed.` : ''}` });
     } catch (e) {
@@ -141,7 +185,51 @@ export default function Prescribe() {
     }
   };
 
-  const updateItem = (i, it) => setItems((cur) => cur.map((x, j) => (j === i ? { ...it, quantity: calcQuantity(it) } : x)));
+  // A changed medicine makes its AI review stale: drop those AI warnings until the next review.
+  const updateItem = (i, it) =>
+    setItems((cur) =>
+      cur.map((x, j) => {
+        if (j !== i) return x;
+        const stale = clinicalSig(x) !== clinicalSig(it);
+        return { ...it, quantity: calcQuantity(it), flags: stale ? (it.flags || []).filter((f) => f.source !== 'ai') : it.flags };
+      }),
+    );
+
+  /** LLM second opinion. Returns the number of NEW AI concerns. */
+  const runAiReview = async () => {
+    setAi((a) => ({ ...a, running: true }));
+    try {
+      const r = await api.post('/prescriptions/ai-review', { patientId, rxId: rx ? rx.id : null, items });
+      let added = 0;
+      setItems((cur) =>
+        cur.map((it, i) => {
+          if (!r.items[i]) return it;
+          const before = new Set((it.flags || []).filter((f) => f.source === 'ai').map((f) => f.message));
+          added += r.items[i].flags.filter((f) => f.source === 'ai' && !before.has(f.message)).length;
+          return withFlags(it, r.items[i].flags);
+        }),
+      );
+      const aiCount = r.items.reduce((a, x) => a + x.flags.filter((f) => f.source === 'ai').length, 0);
+      setAi({ status: r.status, message: r.status === 'ok' ? (aiCount ? `AI safety check raised ${aiCount} concern${aiCount > 1 ? 's' : ''} — review them below.` : 'AI safety check found no additional concerns.') : r.message, sig, running: false });
+      if (r.status === 'ok' && aiCount) speak(`The safety check found ${aiCount} concern${aiCount > 1 ? 's' : ''}. Please review.`);
+      return added;
+    } catch (e) {
+      setAi({ status: 'error', message: e.message, sig: null, running: false });
+      return 0;
+    }
+  };
+
+  const requestApprove = async () => {
+    // With AI assist on, every draft gets a second opinion before it can go to the pharmacy.
+    if (meta.aiAssist && ai.sig !== sig) {
+      const added = await runAiReview();
+      if (added > 0) {
+        toast('The AI safety check raised new concerns. Review them before approving.', 'error');
+        return;
+      }
+    }
+    setConfirmApprove(true);
+  };
   const removeItem = (i) => setItems((cur) => cur.filter((_, j) => j !== i));
 
   /** Doctor voice flow: read back -> "Confirm" or "Edit". Confirm resolves warnings only; errors need explicit edits. */
@@ -219,6 +307,7 @@ export default function Prescribe() {
           <p className="muted">
             {patient.name} · {patient.age}y · {patient.gender} · <span className="mono">{patient.id}</span> · Allergies: <b className={patient.allergies ? 'text-danger' : undefined}>{patient.allergies || 'none recorded'}</b>
           </p>
+          {todayVisit && <p style={{ margin: 0 }}><Icon name="stethoscope" size={15} /> Came in for: <b>{todayVisit.reason}</b></p>}
         </div>
         {rx && <span className="badge amber">{rx.status === 'clarification_requested' ? 'Pharmacy query' : 'Pending approval'}</span>}
       </div>
@@ -290,6 +379,21 @@ export default function Prescribe() {
           <label>Diagnosis / indication</label>
           <input value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} disabled={!editable} placeholder="e.g. Type 2 diabetes mellitus" />
         </div>
+        {items.length > 0 && (
+          <div className="row between" style={{ marginBottom: 'var(--space-2)' }}>
+            <span className="engine-chip">
+              <Icon name="shield" size={14} /> Guardrails on: dose limits · allergies · interactions{meta.aiAssist ? ' · AI second opinion' : ''}
+            </span>
+            {editable && (meta.aiAssist ? (
+              <button className="small" onClick={runAiReview} disabled={ai.running}>
+                <Icon name="sparkles" size={15} /> {ai.running ? 'Checking…' : ai.sig === sig ? 'Re-run AI safety check' : 'Run AI safety check'}
+              </button>
+            ) : (
+              <span className="faint text-sm" title="Set ANTHROPIC_API_KEY on the server">AI safety check off (no API key)</span>
+            ))}
+          </div>
+        )}
+        {ai.message && <Alert kind={ai.status === 'ok' ? 'info' : 'warn'}>{ai.message}{ai.status === 'ok' && ai.sig !== sig ? ' (prescription changed since — it will re-run before approval)' : ''}</Alert>}
         {items.length === 0 && <p className="faint">Dictate or type a prescription above, or add a medicine manually.</p>}
         {items.map((it, i) => (
           <div key={i}>
@@ -310,8 +414,8 @@ export default function Prescribe() {
             <button onClick={() => setItems((c) => [...c, blankItem()])}><Icon name="plus" size={18} /> Add medicine manually</button>
             <div className="row">
               <button onClick={save} disabled={!items.length || saving}>{saving ? 'Saving…' : 'Save as pending'}</button>
-              <button className="primary" onClick={() => setConfirmApprove(true)} disabled={!items.length || saving || totalOpen > 0} title={totalOpen ? 'Review all highlighted fields first' : ''}>
-                <Icon name="send" size={17} /> Approve & send to pharmacy
+              <button className="primary" onClick={requestApprove} disabled={!items.length || saving || ai.running || totalOpen > 0} title={totalOpen ? 'Review all highlighted fields first' : ''}>
+                <Icon name="send" size={17} /> {ai.running ? 'Running safety check…' : 'Approve & send to pharmacy'}
               </button>
             </div>
           </div>

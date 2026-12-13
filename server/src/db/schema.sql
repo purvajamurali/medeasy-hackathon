@@ -41,6 +41,18 @@ CREATE TABLE IF NOT EXISTS patient_history (
   changed_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+-- Each time the patient comes in: the reason for the visit (chief complaint),
+-- usually spoken by the patient at the desk or to the doctor.
+CREATE TABLE IF NOT EXISTS visits (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  patient_id  TEXT NOT NULL REFERENCES patients(id),
+  reason      TEXT NOT NULL,
+  channel     TEXT NOT NULL DEFAULT 'typed' CHECK (channel IN ('voice','typed')),
+  recorded_by INTEGER REFERENCES users(id),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_visits_patient ON visits(patient_id, created_at);
+
 CREATE TABLE IF NOT EXISTS medicines (
   id        TEXT PRIMARY KEY,
   name      TEXT NOT NULL,

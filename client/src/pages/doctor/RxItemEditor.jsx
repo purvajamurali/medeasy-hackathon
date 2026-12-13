@@ -19,6 +19,15 @@ const MISSING_MSG = {
   duration_days: 'Duration not dictated.',
 };
 
+// Guardrail flags that no confirmation can clear: the value itself has to change.
+export const HARD_STOP = new Set(['overdose']);
+// Clinical guardrail groups shown as their own review boxes under each medicine.
+export const GUARD_FIELDS = [
+  ['allergy', 'Allergy check', 'I have reviewed the allergy and confirm this medicine is appropriate.'],
+  ['interaction', 'Interactions & duplicate therapy', 'I have reviewed these interactions and want to continue.'],
+  ['safety', 'Dose & patient safety', 'I have reviewed these safety warnings and want to continue.'],
+];
+
 /** Flags still open for a field, combining server flags and live missing-value checks. */
 export function openFlags(item, field) {
   const confirmed = new Set(item.confirmed || []);
@@ -26,14 +35,42 @@ export function openFlags(item, field) {
   if (REQUIRED[field] && !REQUIRED[field](item)) out.push({ field, level: 'error', code: 'missing', message: MISSING_MSG[field] });
   for (const f of item.flags || []) {
     if (f.field !== field || f.code === 'missing' || f.code === 'invalid') continue;
-    if (f.level === 'info') out.push(f);
+    if (f.level === 'info' || HARD_STOP.has(f.code)) out.push(f);
     else if (!confirmed.has(field)) out.push(f);
   }
   return out;
 }
 
 export function itemBlocking(item) {
-  return ['medicine', 'strength', 'dose_qty', 'dose_unit', 'frequency', 'timing', 'duration_days', 'allergy'].flatMap((f) => openFlags(item, f)).filter((f) => f.level !== 'info');
+  return ['medicine', 'strength', 'dose_qty', 'dose_unit', 'frequency', 'timing', 'duration_days', ...GUARD_FIELDS.map(([f]) => f)].flatMap((f) => openFlags(item, f)).filter((f) => f.level !== 'info');
+}
+
+/** A guardrail box: every flag for the field (even once reviewed) plus the review tick. */
+function GuardBox({ item, field, title, tick, onChange, readOnly }) {
+  const flags = (item.flags || []).filter((f) => f.field === field && f.level !== 'info');
+  if (!flags.length) return null;
+  const confirmed = (item.confirmed || []).includes(field);
+  const isError = flags.some((f) => f.level === 'error');
+  const ai = flags.some((f) => f.source === 'ai');
+  return (
+    <div className={`alert ${confirmed ? 'info' : isError ? 'error' : 'warn'}`} style={{ marginTop: '0.6rem', marginBottom: 0 }}>
+      <Icon name="shield" size={18} className="alert-icon" />
+      <div>
+      <div className="row" style={{ gap: 'var(--space-2)' }}>
+        <b>{title}</b>
+        {ai && <span className="badge grey"><Icon name="sparkles" size={12} /> includes AI check</span>}
+        {confirmed && <span className="badge green">Reviewed</span>}
+      </div>
+      <FlagLines flags={flags} />
+      {!readOnly && (
+        <label className="check" style={{ marginTop: '0.4rem' }}>
+          <input type="checkbox" checked={confirmed} onChange={(e) => onChange({ ...item, confirmed: e.target.checked ? [...new Set([...(item.confirmed || []), field])] : (item.confirmed || []).filter((x) => x !== field) })} />
+          {tick}
+        </label>
+      )}
+      </div>
+    </div>
+  );
 }
 
 function FlagLines({ flags, onConfirm }) {
@@ -77,7 +114,6 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
     const slots = (item.slots || []).includes(s) ? item.slots.filter((x) => x !== s) : [...(item.slots || []), s];
     touch(['frequency'], { slots: SLOTS.filter((x) => slots.includes(x)), frequency: item.frequency === 'WEEKLY' ? 'WEEKLY' : null });
   };
-  const allergy = openFlags(item, 'allergy');
 
   return (
     <div className={`rx-item ${hasError ? 'has-error' : blocking.length ? 'has-warning' : ''}`}>
@@ -149,17 +185,9 @@ export default function RxItemEditor({ item, index, formulary, onChange, onRemov
           </div>
         </div>
       </fieldset>
-      {allergy.length > 0 && (
-        <div className="alert error" style={{ marginTop: '0.6rem', marginBottom: 0 }}>
-          <FlagLines flags={allergy} />
-          {!readOnly && (
-            <label className="check" style={{ marginTop: '0.4rem' }}>
-              <input type="checkbox" checked={(item.confirmed || []).includes('allergy')} onChange={(e) => onChange({ ...item, confirmed: e.target.checked ? [...(item.confirmed || []), 'allergy'] : (item.confirmed || []).filter((x) => x !== 'allergy') })} />
-              I have reviewed the allergy and confirm this medicine is appropriate.
-            </label>
-          )}
-        </div>
-      )}
+      {GUARD_FIELDS.map(([field, title, tick]) => (
+        <GuardBox key={field} item={item} field={field} title={title} tick={tick} onChange={onChange} readOnly={readOnly} />
+      ))}
       {item.quantity ? <div className="faint text-sm" style={{ marginTop: 'var(--space-2)' }}>Quantity to dispense: <b>{item.quantity}</b></div> : null}
     </div>
   );
