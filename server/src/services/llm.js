@@ -19,10 +19,10 @@ function extractJson(text) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
-async function completeJson({ system, user, maxTokens = 1200 }) {
+async function completeJson({ system, user, maxTokens = 1200, timeoutMs }) {
   if (!available()) throw new LlmUnavailable('AI assist is not configured (set ANTHROPIC_API_KEY).');
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), config.ai.timeoutMs);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || config.ai.timeoutMs);
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',

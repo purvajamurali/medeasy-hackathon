@@ -16,6 +16,21 @@ const DIGIT_WORDS = {
   8: ['eight', 'aath', 'aat', 'आठ', 'ettu', 'எட்டு'],
   9: ['nine', 'nau', 'नौ', 'onbathu', 'ombadhu', 'ஒன்பது'],
 };
+// Chrome's Tamil and Hindi recognisers write English words in the local script
+// ("nine" -> "நைன்" / "नाइन"). People in India often say phone numbers in English.
+const TRANSLIT_DIGITS = {
+  0: ['ஜீரோ', 'சீரோ', 'ஜிரோ', 'ஸீரோ', 'ஓ', 'जीरो', 'ज़ीरो', 'ज़ेरो', 'ओ'],
+  1: ['ஒன்', 'வன்', 'वन'],
+  2: ['டூ', 'டு', 'टू', 'टु'],
+  3: ['த்ரீ', 'திரீ', 'தீ', 'थ्री', 'त्री'],
+  4: ['ஃபோர்', 'போர்', 'பார்', 'फोर', 'फ़ोर', 'फॉर'],
+  5: ['ஃபைவ்', 'பைவ்', 'ஃபைவ', 'फाइव', 'फ़ाइव', 'फाईव'],
+  6: ['சிக்ஸ்', 'சிக்ஸ', 'ஸிக்ஸ்', 'सिक्स'],
+  7: ['செவன்', 'செவென்', 'ஸெவன்', 'सेवन', 'सेवेन'],
+  8: ['எய்ட்', 'எயிட்', 'எய்ட்டு', 'ஏட்', 'एट', 'एइट', 'ऐट'],
+  9: ['நைன்', 'நயன்', 'नाइन', 'नाईन', 'नायन'],
+};
+for (const [d, words] of Object.entries(TRANSLIT_DIGITS)) DIGIT_WORDS[d].push(...words);
 const WORD_TO_DIGIT = {};
 for (const [d, words] of Object.entries(DIGIT_WORDS)) for (const w of words) WORD_TO_DIGIT[w.toLowerCase()] = d;
 
@@ -27,8 +42,8 @@ const TA_NUM = { பத்து: 10, இருபது: 20, முப்பத
 const tokens = (s) => String(s || '').toLowerCase().replace(/[.,!?;:()]/g, ' ').split(/\s+/).filter(Boolean);
 
 // Words that are digits but also ordinary filler ("my number is for…", "say it to me").
-const AMBIGUOUS = new Set(['to', 'too', 'for', 'do', 'oh']);
-const REPEAT = { double: 2, dabal: 2, dubble: 2, triple: 3, tripple: 3, tribble: 3 };
+const AMBIGUOUS = new Set(['to', 'too', 'for', 'do', 'oh', 'ஓ', 'ओ', 'பார்', 'தீ']);
+const REPEAT = { double: 2, dabal: 2, dubble: 2, triple: 3, tripple: 3, tribble: 3, 'டபுள்': 2, 'டபிள்': 2, 'ட்ரிபிள்': 3, 'டிரிபிள்': 3, 'डबल': 2, 'ट्रिपल': 3 };
 
 /** Native-script digits (Devanagari ०-९, Tamil ௦-௯) to ASCII. */
 function asciiDigits(s) {
@@ -106,13 +121,13 @@ export function parseAge(text) {
 }
 
 const GENDER = [
-  ['female', /\b(female|woman|lady|girl|mahila|aurat|ladki|pen|penn|penmani)\b|महिला|औरत|स्त्री|लड़की|பெண்/i],
-  ['male', /\b(male|man|boy|gents|purush|aadmi|ladka|aan|aambalai)\b|पुरुष|आदमी|लड़का|ஆண்/i],
-  ['other', /\b(other|transgender|third gender)\b|अन्य|திருநங்கை|மற்றவை/i],
+  ['other', /\b(other|others|transgender|third gender|trans)\b|अन्य|ट्रांसजेंडर|किन्नर|திருநங்கை|மற்றவை|மற்ற|ட்ரான்ஸ்ஜெண்டர்|அதர்/i],
+  ['female', /\b(female|woman|women|lady|ladies|girl|mahila|aurat|ladki|stri|pen|penn|ponnu|pombalai|penmani)\b|महिला|औरत|स्त्री|लड़की|लडकी|फीमेल|फ़ीमेल|फिमेल|लेडी|வுமன்|பெண்|பொண்ணு|பொம்பள|ஃபீமேல்|பீமேல்|ஃபிமேல்|லேடி|பெண்மணி/i],
+  ['male', /\b(male|man|men|boy|gents|gent|purush|aadmi|ladka|mard|aan|aambalai|aambala)\b|पुरुष|आदमी|लड़का|लडका|मर्द|मेल|जेंट्स|ஆண்|ஆம்பள|மேல்|மேல|ஜென்ட்ஸ்|பையன்/i],
 ];
 export function parseGender(text) {
   const s = String(text || '');
-  // "female" contains "male": test female first.
+  // "female" contains "male" (also फीमेल/मेल, ஃபீமேல்/மேல்): test other, then female, then male.
   for (const [g, re] of GENDER) if (re.test(s)) return g;
   return null;
 }

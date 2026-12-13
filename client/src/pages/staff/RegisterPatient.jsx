@@ -159,8 +159,6 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
           language={form.preferred_language}
           onLanguage={(l) => set('preferred_language', l)}
           onField={setFromVoice}
-          onConsent={(yes) => setConsent(yes)}
-          consentText={(l) => (CONSENT[l] || CONSENT.en).text}
           enabledLangs={(meta.languages || []).filter((l) => l.enabled).map((l) => l.code)}
           onDone={() => submitRef.current && submitRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         />
@@ -187,6 +185,7 @@ export function RegistrationForm({ initial, onCreated, onCancel }) {
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>The patient (or caregiver) understood and <b>agreed</b>.</span>
           </label>
+          <p className="faint text-sm" style={{ margin: '0.3rem 0 0' }}>Consent is always taken by staff: read it aloud with the buttons above, then tick the box yourself.</p>
         </div>
         <div className="row" style={{ marginTop: '1rem' }}>
           <button ref={submitRef} className="primary big" disabled={busy} aria-disabled={problems.length > 0}>

@@ -248,19 +248,22 @@ export function ringTone() {
  *  - isComplete(text) says the answer is complete (e.g. 10 mobile digits heard),
  *  - the speaker has been silent for silenceMs after starting to talk,
  *  - timeoutMs passes (also covers "nobody said anything").
- * Used by guided voice flows (registration, pharmacy commands, visit reason).
+ * Used by guided voice flows (registration, visit reason).
+ * Also returns `alternatives`: the recogniser's other guesses for the whole
+ * answer (best first), so a parser can try each one.
  */
 let activeOnce = null;
 export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = false, onInterim, isComplete, silenceMs = 1800 } = {}) {
   return new Promise((resolve) => {
-    if (!SR) return resolve({ text: '', confidence: null, error: 'not-supported' });
+    if (!SR) return resolve({ text: '', alternatives: [], confidence: null, error: 'not-supported' });
     if (activeOnce) activeOnce.abort();
     const rec = new SR();
     rec.lang = lang;
     rec.continuous = continuous;
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 5;
     let text = '';
+    const finals = []; // per final result: its alternative transcripts
     let heard = ''; // final + interim: what we have so far, even if the engine hasn't finalised it
     let conf = null;
     let error = null;
@@ -270,6 +273,7 @@ export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = fals
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         if (r.isFinal) {
+          finals.push(Array.from({ length: r.length }, (_, j) => r[j].transcript));
           text = `${text} ${r[0].transcript}`.trim();
           if (typeof r[0].confidence === 'number' && r[0].confidence > 0) conf = r[0].confidence;
         } else live += r[0].transcript;
@@ -293,14 +297,21 @@ export function listenOnce({ lang = 'en-IN', timeoutMs = 8000, continuous = fals
       if (activeOnce === rec) activeOnce = null;
       // Stopping early can drop the last interim words: keep the longer of the two.
       const out = heard.length > text.length ? heard : text;
-      resolve({ text: out.trim(), confidence: conf, error });
+      // Whole-answer alternatives: swap in the j-th guess for each part.
+      const alternatives = [out.trim()];
+      const maxAlt = Math.max(0, ...finals.map((f) => f.length));
+      for (let j = 1; j < maxAlt; j++) {
+        const alt = finals.map((f) => f[j] ?? f[0]).join(' ').trim();
+        if (alt && !alternatives.includes(alt)) alternatives.push(alt);
+      }
+      resolve({ text: out.trim(), alternatives, confidence: conf, error });
     };
     activeOnce = rec;
     try {
       rec.start();
     } catch (err) {
       clearTimeout(timer);
-      resolve({ text: '', confidence: null, error: String(err.message || err) });
+      resolve({ text: '', alternatives: [], confidence: null, error: String(err.message || err) });
     }
   });
 }

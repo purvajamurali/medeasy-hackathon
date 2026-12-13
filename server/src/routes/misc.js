@@ -69,4 +69,19 @@ router.post('/demo/tick', authenticate, requireRole('staff'), async (req, res) =
   res.json({ ok: true });
 });
 
+/**
+ * Spoken registration answers the rules could not read: ask the LLM, which must
+ * ground every part of its answer in the words that were heard (see voice-interpret.js).
+ */
+router.post('/voice/interpret', authenticate, requireRole('staff', 'doctor'), async (req, res) => {
+  const { interpret, FIELDS } = require('../services/voice-interpret');
+  const { field, heard, lang } = req.body || {};
+  if (!FIELDS.includes(field)) throw new HttpError(400, `field must be one of ${FIELDS.join(', ')}`);
+  const list = (Array.isArray(heard) ? heard : [heard]).filter((h) => typeof h === 'string' && h.trim()).map((h) => h.slice(0, 300)).slice(0, 5);
+  if (!list.length) return res.json({ value: null, source: 'none', message: 'Nothing was heard' });
+  const out = await interpret(field, list, lang);
+  audit(req, 'voice.interpret', 'registration', null, { field, source: out.source, ok: out.value !== null });
+  res.json(out);
+});
+
 module.exports = router;
